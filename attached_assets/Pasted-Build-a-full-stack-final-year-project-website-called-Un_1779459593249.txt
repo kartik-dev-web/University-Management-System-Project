@@ -1,0 +1,217 @@
+Build a full-stack final year project website called “University Management System” for a college/university environment. This must look like a professional academic capstone project that can impress final year examiners during demo, viva, and project evaluation.
+
+GOAL:
+Create a complete, polished, responsive, role-based web application that solves real university administration problems. The system should centralize student, faculty, course, attendance, marks, notices, leave requests, and academic management in one platform.
+
+IMPORTANT EXPECTATION:
+This should not look like a simple student CRUD demo. It must look like a near-production academic management portal with strong UI/UX, clear database structure, role-based access, validation, dashboards, reports, testing readiness, and clean code organization.
+
+TECH STACK:
+Use a modern stack suitable for web development final year projects:
+- Frontend: React
+- Backend: Node.js + Express
+- Database: MongoDB
+- Styling: Tailwind CSS or modern CSS
+- Authentication: JWT-based auth
+- Charts: for attendance, marks, and department-level analytics
+- Deployment-ready structure
+- Clean REST API design
+
+USER ROLES:
+Create separate dashboards and permissions for:
+1. Admin
+2. Faculty
+3. Student
+
+ADMIN FEATURES:
+- Secure admin login
+- Dashboard with summary cards: total students, total faculty, departments, courses, attendance percentage, pending requests
+- Manage students: add, edit, delete, search, filter
+- Manage faculty: add, edit, delete, assign department
+- Manage departments
+- Manage courses and subjects
+- Assign faculty to subjects
+- Create timetable entries
+- Publish notices/announcements
+- Approve or reject leave requests
+- View system analytics and reports
+- Export selected data as PDF or CSV
+- Manage academic year / semester data
+
+FACULTY FEATURES:
+- Secure faculty login
+- Faculty dashboard
+- View assigned subjects and classes
+- Mark attendance student-wise by date
+- Upload marks/internal assessment
+- View student list for assigned classes
+- Post class notices
+- Apply for leave
+- View own profile
+- View attendance and marks analytics for their classes
+
+STUDENT FEATURES:
+- Secure student login
+- Student dashboard
+- View profile
+- View enrolled courses/subjects
+- View attendance percentage subject-wise
+- View marks/results
+- View timetable
+- View notices
+- Apply for leave/request
+- Edit limited profile information
+- Download report card or academic summary
+
+CORE MODULES:
+- Authentication and authorization
+- Role-based dashboards
+- Student management
+- Faculty management
+- Department management
+- Course and subject management
+- Attendance management
+- Marks/result management
+- Notice board
+- Leave/request management
+- Timetable module
+- Reports and analytics
+- Search, filters, and pagination
+
+DATABASE DESIGN:
+Create proper collections/tables and relationships for:
+- users
+- students
+- faculty
+- departments
+- courses
+- subjects
+- attendance
+- marks
+- notices
+- leave_requests
+- timetable
+- semesters
+
+Use realistic fields, references, timestamps, status values, and validation rules.
+
+UI/UX REQUIREMENTS:
+- Modern, clean, professional academic portal design
+- Fully responsive for mobile, tablet, and desktop
+- Attractive landing page before login
+- Separate dashboards after login
+- Sidebar navigation for dashboards
+- Summary cards, tables, forms, filters, charts
+- Light and dark mode
+- Smooth micro-interactions
+- Proper loading states, empty states, success states, and error states
+- Search bars, dropdown filters, confirmation dialogs
+- Accessible UI with good contrast and keyboard-friendly interactions
+
+LANDING PAGE MUST INCLUDE:
+- Hero section with project title and brief problem statement
+- Features section
+- Roles section (Admin, Faculty, Student)
+- Screenshots/mock dashboard previews
+- Benefits to institution
+- Contact/footer
+- Login and demo credentials section
+
+EXAMINER-ORIENTED QUALITY EXPECTATIONS:
+This project must reflect the qualities expected in a strong final year software project:
+- Clear problem statement and practical use case
+- Meaningful scope, not just random pages
+- Sound software design and modular architecture
+- Complete implementation of major objectives
+- Professional code structure
+- Validation and error handling
+- Strong database design
+- Good security practices
+- Usable and polished interface
+- Evidence of original thinking through useful workflows and analytics
+- Ready for presentation and report screenshots
+- Should feel like a significant software system, not a toy app
+
+SECURITY REQUIREMENTS:
+- Password hashing
+- JWT authentication
+- Role-based route protection
+- Input validation on frontend and backend
+- Proper error handling
+- Prevent unauthorized access to admin/faculty/student routes
+
+FORMS AND VALIDATION:
+Every form should include:
+- Required field validation
+- Meaningful error messages
+- Prevent invalid submissions
+- Loading indicators on submit
+- Success confirmation after actions
+
+DASHBOARD CONTENT:
+Each dashboard should include:
+- Welcome panel
+- Statistics cards
+- Recent activity section
+- Quick action buttons
+- Tables with search/filter
+- Charts/graphs
+- Notifications/notices panel
+
+REPORTING FEATURES:
+- Generate printable student report card
+- Attendance summary report
+- Faculty workload summary
+- Department-level analytics
+- Export options where practical
+
+DUMMY DATA:
+Seed the database with realistic sample data for departments, users, students, courses, subjects, attendance, and marks so the project demo looks complete immediately.
+
+CODE QUALITY:
+- Organize code into folders for components, pages, models, routes, controllers, middleware, utilities
+- Reusable components
+- Clean naming conventions
+- Comments only where useful
+- Environment variable support
+- README with setup instructions
+- API routes clearly separated
+
+PAGES TO BUILD:
+- Landing page
+- Login page
+- Register page if needed
+- Admin dashboard and subpages
+- Faculty dashboard and subpages
+- Student dashboard and subpages
+- Profile page
+- Attendance page
+- Marks/results page
+- Notices page
+- Leave requests page
+- Timetable page
+- Reports page
+- Error/404 page
+
+BONUS FEATURES TO ADD IF POSSIBLE:
+- Email notification simulation
+- OTP/password reset flow
+- Audit log/history
+- Profile photo upload
+- Advanced dashboard charts
+- Attendance defaulter alerts
+- Result performance comparison
+- Semester GPA/CGPA calculation
+
+TESTING AND DEMO READINESS:
+Make the project easy to present in a viva:
+- Add clear demo credentials
+- Ensure seeded sample data works immediately
+- Avoid broken routes or empty pages
+- Ensure all modules are navigable
+- Include consistent styling
+- Make tables and data look realistic
+- Make the app stable enough for live demo
+
+OUTPUT REQUIREMENT:
+Generate all required frontend and backend code, folder structure, database models, API routes, pages, and sample seed data. Create a polished and complete project, not a partial scaffold. If anything cannot be fully completed in one go, prioritize a fully working MVP with the most important modules polished first: authentication, dashboards, student management, attendance, marks, notices, and reports.
