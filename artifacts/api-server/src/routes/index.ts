@@ -20,7 +20,7 @@ router.use("/dashboard", dashboardRouter);
 router.use("/users", usersRouter);
 router.use("/departments", departmentsRouter);
 router.use("/courses", coursesRouter);
-router.use("/my/courses", coursesRouter);
+router.get("/my/courses", (req, res, next) => { req.url = "/my"; coursesRouter(req, res, next); });
 router.use("/semesters", semestersRouter);
 router.use("/attendance", attendanceRouter);
 router.use("/marks", marksRouter);

@@ -1,6 +1,6 @@
 import { Router } from "express";
 import { db, noticesTable, usersTable, departmentsTable } from "@workspace/db";
-import { eq, and, sql } from "drizzle-orm";
+import { eq, and, sql, desc } from "drizzle-orm";
 import { authenticate } from "../middlewares/auth";
 
 const router = Router();
@@ -19,7 +19,7 @@ router.get("/", authenticate, async (req, res) => {
   const { target, page = "1", limit = "20" } = req.query as Record<string, string>;
   const conditions = [];
   if (target) conditions.push(eq(noticesTable.target, target));
-  const rows = await db.select().from(noticesTable).where(conditions.length > 0 ? and(...conditions) : undefined).orderBy(sql`${noticesTable.is_pinned} desc`, sql`${noticesTable.created_at} desc`).limit(parseInt(limit, 10)).offset((parseInt(page, 10) - 1) * parseInt(limit, 10));
+  const rows = await db.select().from(noticesTable).where(conditions.length > 0 ? and(...conditions) : undefined).orderBy(desc(noticesTable.isPinned), desc(noticesTable.createdAt)).limit(parseInt(limit, 10)).offset((parseInt(page, 10) - 1) * parseInt(limit, 10));
   res.json(await Promise.all(rows.map(formatNotice)));
 });
 

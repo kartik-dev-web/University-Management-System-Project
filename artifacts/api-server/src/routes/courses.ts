@@ -1,6 +1,6 @@
 import { Router } from "express";
 import { db, coursesTable, departmentsTable, semestersTable, usersTable, enrollmentsTable } from "@workspace/db";
-import { eq, ilike, and, sql } from "drizzle-orm";
+import { eq, ilike, and, sql, inArray } from "drizzle-orm";
 import { authenticate, requireRole } from "../middlewares/auth";
 
 const router = Router();
@@ -51,7 +51,7 @@ router.get("/my", authenticate, async (req, res) => {
   } else {
     const enrollments = await db.select({ courseId: enrollmentsTable.courseId }).from(enrollmentsTable).where(eq(enrollmentsTable.studentId, userId));
     const ids = enrollments.map(e => e.courseId);
-    rows = ids.length > 0 ? await db.select().from(coursesTable).where(sql`${coursesTable.id} = ANY(${JSON.stringify(ids)}::int[])`) : [];
+    rows = ids.length > 0 ? await db.select().from(coursesTable).where(inArray(coursesTable.id, ids)) : [];
   }
   res.json(await Promise.all(rows.map(formatCourse)));
 });
@@ -90,7 +90,7 @@ router.get("/:id/students", authenticate, async (req, res) => {
   const enrollments = await db.select({ studentId: enrollmentsTable.studentId }).from(enrollmentsTable).where(eq(enrollmentsTable.courseId, id));
   const ids = enrollments.map(e => e.studentId);
   if (ids.length === 0) { res.json([]); return; }
-  const rows = await db.select().from(usersTable).where(sql`${usersTable.id} = ANY(${JSON.stringify(ids)}::int[])`);
+  const rows = await db.select().from(usersTable).where(inArray(usersTable.id, ids));
   res.json(rows.map(u => ({ id: u.id, name: u.name, email: u.email, role: u.role, phone: u.phone ?? null, avatar: u.avatar ?? null, departmentId: u.departmentId ?? null, departmentName: null, rollNumber: u.rollNumber ?? null, employeeId: u.employeeId ?? null, semesterId: u.semesterId ?? null, semesterName: null, isActive: u.isActive, createdAt: u.createdAt.toISOString() })));
 });
 

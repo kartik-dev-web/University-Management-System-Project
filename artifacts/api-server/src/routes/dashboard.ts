@@ -1,6 +1,6 @@
 import { Router } from "express";
 import { db, usersTable, departmentsTable, coursesTable, attendanceTable, noticesTable, leaveRequestsTable, timetableTable, enrollmentsTable, marksTable } from "@workspace/db";
-import { eq, sql, and } from "drizzle-orm";
+import { eq, sql, and, inArray } from "drizzle-orm";
 import { authenticate, requireRole } from "../middlewares/auth";
 
 const router = Router();
@@ -77,7 +77,7 @@ router.get("/faculty", authenticate, requireRole("faculty"), async (req, res) =>
   if (courseIds.length > 0) {
     const enrollments = await db.select({ courseId: enrollmentsTable.courseId, studentId: enrollmentsTable.studentId })
       .from(enrollmentsTable)
-      .where(sql`${enrollmentsTable.courseId} = ANY(${JSON.stringify(courseIds)}::int[])`);
+      .where(inArray(enrollmentsTable.courseId, courseIds));
     const unique = new Set(enrollments.map(e => e.studentId));
     totalStudents = unique.size;
   }
@@ -90,7 +90,7 @@ router.get("/faculty", authenticate, requireRole("faculty"), async (req, res) =>
   if (courseIds.length > 0) {
     const rows = await db.select({ status: attendanceTable.status, count: sql<number>`count(*)::int` })
       .from(attendanceTable)
-      .where(sql`${attendanceTable.courseId} = ANY(${JSON.stringify(courseIds)}::int[])`)
+      .where(inArray(attendanceTable.courseId, courseIds))
       .groupBy(attendanceTable.status);
     const total = rows.reduce((s, r) => s + r.count, 0);
     const present = rows.find(r => r.status === "present")?.count ?? 0;
@@ -130,7 +130,7 @@ router.get("/student", authenticate, requireRole("student"), async (req, res) =>
   if (courseIds.length > 0) {
     const rows = await db.select({ status: attendanceTable.status, count: sql<number>`count(*)::int` })
       .from(attendanceTable)
-      .where(and(eq(attendanceTable.studentId, userId), sql`${attendanceTable.courseId} = ANY(${JSON.stringify(courseIds)}::int[])`))
+      .where(and(eq(attendanceTable.studentId, userId), inArray(attendanceTable.courseId, courseIds)))
       .groupBy(attendanceTable.status);
     const total = rows.reduce((s, r) => s + r.count, 0);
     const present = rows.find(r => r.status === "present")?.count ?? 0;
