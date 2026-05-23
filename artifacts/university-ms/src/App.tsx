@@ -1,4 +1,4 @@
-import { Switch, Route, Router as WouterRouter } from "wouter";
+import { Switch, Route, Router as WouterRouter, Redirect } from "wouter";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { Toaster } from "@/components/ui/toaster";
 import { TooltipProvider } from "@/components/ui/tooltip";
@@ -46,8 +46,12 @@ function ProtectedRoute({ component: Component, role, layout: navItems }: { comp
   
   if (isLoading) return <div className="min-h-screen flex items-center justify-center">Loading...</div>;
   
-  if (!user || user.role !== role) {
-    return <div>Unauthorized</div>;
+  if (!user) {
+    return <Redirect to="/login" />;
+  }
+
+  if (user.role !== role) {
+    return <Redirect to={`/${user.role}`} />;
   }
   
   return (
