@@ -16,8 +16,17 @@ import {
   SidebarTrigger,
 } from "@/components/ui/sidebar";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
-import { LogOut, User as UserIcon } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { LogOut } from "lucide-react";
+
+function MaleAvatarIcon() {
+  return (
+    <svg viewBox="0 0 64 64" fill="none" xmlns="http://www.w3.org/2000/svg" className="w-full h-full">
+      <circle cx="32" cy="64" r="22" fill="currentColor" opacity="0.2" />
+      <circle cx="32" cy="22" r="13" fill="currentColor" />
+    </svg>
+  );
+}
 
 interface NavItem {
   title: string;
@@ -69,9 +78,11 @@ export function DashboardLayout({ children, navItems }: DashboardLayoutProps) {
           </SidebarContent>
           <SidebarFooter className="border-t border-border p-4">
             <div className="flex items-center gap-3 mb-4">
-              <Avatar className="h-9 w-9 border">
+              <Avatar className="h-10 w-10 border-2 border-primary/20 bg-primary/10 text-primary overflow-hidden">
                 <AvatarImage src={user.avatar || ""} />
-                <AvatarFallback>{user.name.charAt(0)}</AvatarFallback>
+                <AvatarFallback className="bg-primary/10 text-primary p-0">
+                  <MaleAvatarIcon />
+                </AvatarFallback>
               </Avatar>
               <div className="flex flex-col overflow-hidden">
                 <span className="text-sm font-medium truncate">{user.name}</span>
@@ -84,14 +95,20 @@ export function DashboardLayout({ children, navItems }: DashboardLayoutProps) {
             </Button>
           </SidebarFooter>
         </Sidebar>
-        
+
         <div className="flex-1 flex flex-col min-w-0 overflow-hidden">
           <header className="h-14 border-b border-border flex items-center px-4 md:px-6 bg-card shrink-0">
             <SidebarTrigger className="mr-4" />
-            <div className="ml-auto flex items-center space-x-4">
+            <div className="ml-auto flex items-center gap-3">
               <div className="text-sm text-muted-foreground">
                 Academic Year 2024-2025
               </div>
+              <Avatar className="h-8 w-8 border-2 border-primary/20 bg-primary/10 text-primary overflow-hidden">
+                <AvatarImage src={user.avatar || ""} />
+                <AvatarFallback className="bg-primary/10 text-primary p-0">
+                  <MaleAvatarIcon />
+                </AvatarFallback>
+              </Avatar>
             </div>
           </header>
           <main className="flex-1 overflow-auto p-4 md:p-6 lg:p-8">
