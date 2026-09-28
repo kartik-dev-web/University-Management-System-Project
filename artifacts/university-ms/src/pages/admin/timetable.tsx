@@ -111,7 +111,7 @@ export default function AdminTimetable() {
     const data = {
       courseId: parseInt(form.courseId),
       facultyId: parseInt(form.facultyId),
-      dayOfWeek: form.dayOfWeek,
+      dayOfWeek: form.dayOfWeek as any,
       startTime: form.startTime,
       endTime: form.endTime,
       room: form.room,
