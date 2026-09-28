@@ -11,6 +11,8 @@ import marksRouter from "./marks";
 import noticesRouter from "./notices";
 import leavesRouter from "./leaves";
 import timetableRouter from "./timetable";
+import examsRouter from "./exams";
+import revaluationsRouter from "./revaluations";
 
 const router: IRouter = Router();
 
@@ -27,5 +29,7 @@ router.use("/marks", marksRouter);
 router.use("/notices", noticesRouter);
 router.use("/leaves", leavesRouter);
 router.use("/timetable", timetableRouter);
+router.use("/exams", examsRouter);
+router.use("/revaluations", revaluationsRouter);
 
 export default router;

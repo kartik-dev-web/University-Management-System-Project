@@ -7,9 +7,9 @@ import NotFound from "@/pages/not-found";
 import Landing from "@/pages/landing";
 import Login from "@/pages/login";
 import { DashboardLayout } from "@/components/layouts/DashboardLayout";
-import { 
-  LayoutDashboard, Users, BookOpen, Building2, Calendar, ClipboardCheck, 
-  ClipboardList, Bell, GraduationCap, FileText
+import {
+  LayoutDashboard, Users, BookOpen, Building2, Calendar, ClipboardCheck,
+  ClipboardList, Bell, GraduationCap, FileText, FileCheck2, Ticket, ScrollText, RotateCcw
 } from "lucide-react";
 
 import AdminDashboard from "@/pages/admin/index";
@@ -23,6 +23,8 @@ import AdminSemesters from "@/pages/admin/semesters";
 import AdminAttendance from "@/pages/admin/attendance";
 import AdminMarks from "@/pages/admin/marks";
 import AdminTimetable from "@/pages/admin/timetable";
+import AdminExams from "@/pages/admin/exams";
+import AdminRevaluations from "@/pages/admin/revaluations";
 
 import FacultyDashboard from "@/pages/faculty/index";
 import FacultyNotices from "@/pages/faculty/notices";
@@ -30,6 +32,8 @@ import FacultyLeaves from "@/pages/faculty/leaves";
 import FacultyAttendance from "@/pages/faculty/attendance";
 import FacultyMarks from "@/pages/faculty/marks";
 import FacultyTimetable from "@/pages/faculty/timetable";
+import FacultyExams from "@/pages/faculty/exams";
+import FacultyRevaluations from "@/pages/faculty/revaluations";
 
 import StudentDashboard from "@/pages/student/index";
 import StudentNotices from "@/pages/student/notices";
@@ -37,6 +41,9 @@ import StudentLeaves from "@/pages/student/leaves";
 import StudentAttendance from "@/pages/student/attendance";
 import StudentMarks from "@/pages/student/marks";
 import StudentTimetable from "@/pages/student/timetable";
+import StudentHallTicket from "@/pages/student/hall-ticket";
+import StudentTranscript from "@/pages/student/transcript";
+import StudentRevaluations from "@/pages/student/revaluations";
 
 
 const queryClient = new QueryClient();
@@ -71,6 +78,8 @@ const adminNav = [
   { title: "Attendance", href: "/admin/attendance", icon: ClipboardCheck },
   { title: "Marks", href: "/admin/marks", icon: FileText },
   { title: "Timetable", href: "/admin/timetable", icon: Calendar },
+  { title: "Exams", href: "/admin/exams", icon: FileCheck2 },
+  { title: "Revaluations", href: "/admin/revaluations", icon: RotateCcw },
   { title: "Notices", href: "/admin/notices", icon: Bell },
   { title: "Leaves", href: "/admin/leaves", icon: ClipboardList },
 ];
@@ -80,6 +89,8 @@ const facultyNav = [
   { title: "Attendance", href: "/faculty/attendance", icon: ClipboardCheck },
   { title: "Marks", href: "/faculty/marks", icon: FileText },
   { title: "Timetable", href: "/faculty/timetable", icon: Calendar },
+  { title: "Exams", href: "/faculty/exams", icon: FileCheck2 },
+  { title: "Revaluations", href: "/faculty/revaluations", icon: RotateCcw },
   { title: "Notices", href: "/faculty/notices", icon: Bell },
   { title: "Leaves", href: "/faculty/leaves", icon: ClipboardList },
 ];
@@ -89,6 +100,9 @@ const studentNav = [
   { title: "Attendance", href: "/student/attendance", icon: ClipboardCheck },
   { title: "Marks", href: "/student/marks", icon: FileText },
   { title: "Timetable", href: "/student/timetable", icon: Calendar },
+  { title: "Hall Ticket", href: "/student/hall-ticket", icon: Ticket },
+  { title: "Transcript", href: "/student/transcript", icon: ScrollText },
+  { title: "Revaluations", href: "/student/revaluations", icon: RotateCcw },
   { title: "Notices", href: "/student/notices", icon: Bell },
   { title: "Leaves", href: "/student/leaves", icon: ClipboardList },
 ];
@@ -130,6 +144,12 @@ function Router() {
       <Route path="/admin/timetable">
         {() => <ProtectedRoute component={AdminTimetable} role="admin" layout={adminNav} />}
       </Route>
+      <Route path="/admin/exams">
+        {() => <ProtectedRoute component={AdminExams} role="admin" layout={adminNav} />}
+      </Route>
+      <Route path="/admin/revaluations">
+        {() => <ProtectedRoute component={AdminRevaluations} role="admin" layout={adminNav} />}
+      </Route>
       <Route path="/admin/notices">
         {() => <ProtectedRoute component={AdminNotices} role="admin" layout={adminNav} />}
       </Route>
@@ -150,6 +170,12 @@ function Router() {
       <Route path="/faculty/timetable">
         {() => <ProtectedRoute component={FacultyTimetable} role="faculty" layout={facultyNav} />}
       </Route>
+      <Route path="/faculty/exams">
+        {() => <ProtectedRoute component={FacultyExams} role="faculty" layout={facultyNav} />}
+      </Route>
+      <Route path="/faculty/revaluations">
+        {() => <ProtectedRoute component={FacultyRevaluations} role="faculty" layout={facultyNav} />}
+      </Route>
       <Route path="/faculty/notices">
         {() => <ProtectedRoute component={FacultyNotices} role="faculty" layout={facultyNav} />}
       </Route>
@@ -169,6 +195,15 @@ function Router() {
       </Route>
       <Route path="/student/timetable">
         {() => <ProtectedRoute component={StudentTimetable} role="student" layout={studentNav} />}
+      </Route>
+      <Route path="/student/hall-ticket">
+        {() => <ProtectedRoute component={StudentHallTicket} role="student" layout={studentNav} />}
+      </Route>
+      <Route path="/student/transcript">
+        {() => <ProtectedRoute component={StudentTranscript} role="student" layout={studentNav} />}
+      </Route>
+      <Route path="/student/revaluations">
+        {() => <ProtectedRoute component={StudentRevaluations} role="student" layout={studentNav} />}
       </Route>
       <Route path="/student/notices">
         {() => <ProtectedRoute component={StudentNotices} role="student" layout={studentNav} />}

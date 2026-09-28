@@ -1028,3 +1028,253 @@ export const DeleteTimetableEntryResponse = zod.object({
 })
 
 
+/**
+ * @summary List scheduled exams
+ */
+export const ListExamsQueryParams = zod.object({
+  "courseId": zod.coerce.number().optional(),
+  "semesterId": zod.coerce.number().optional()
+})
+
+export const ListExamsResponseItem = zod.object({
+  "id": zod.number(),
+  "courseId": zod.number(),
+  "courseName": zod.string(),
+  "courseCode": zod.string().optional(),
+  "semesterId": zod.number().nullish(),
+  "semesterName": zod.string().nullish(),
+  "examType": zod.enum(['midterm', 'internal', 'assignment', 'final']),
+  "examDate": zod.string(),
+  "startTime": zod.string(),
+  "endTime": zod.string(),
+  "room": zod.string(),
+  "maxMarks": zod.number(),
+  "createdAt": zod.string()
+})
+export const ListExamsResponse = zod.array(ListExamsResponseItem)
+
+
+export const CreateExamBody = zod.object({
+  "courseId": zod.number(),
+  "semesterId": zod.number().nullish(),
+  "examType": zod.enum(['midterm', 'internal', 'assignment', 'final']),
+  "examDate": zod.string(),
+  "startTime": zod.string(),
+  "endTime": zod.string(),
+  "room": zod.string(),
+  "maxMarks": zod.number().optional()
+})
+
+
+/**
+ * @summary Get a student's hall ticket (their scheduled exams and seat assignments)
+ */
+export const GetHallTicketQueryParams = zod.object({
+  "studentId": zod.coerce.number().optional(),
+  "semesterId": zod.coerce.number().optional()
+})
+
+export const GetHallTicketResponse = zod.object({
+  "studentId": zod.number(),
+  "studentName": zod.string(),
+  "rollNumber": zod.string().nullish(),
+  "departmentName": zod.string().nullish(),
+  "entries": zod.array(zod.object({
+  "examId": zod.number(),
+  "courseName": zod.string(),
+  "courseCode": zod.string(),
+  "examType": zod.string(),
+  "examDate": zod.string(),
+  "startTime": zod.string(),
+  "endTime": zod.string(),
+  "room": zod.string(),
+  "seatNumber": zod.number().nullish()
+}))
+})
+
+
+export const GetExamParams = zod.object({
+  "id": zod.coerce.number()
+})
+
+export const GetExamResponse = zod.object({
+  "id": zod.number(),
+  "courseId": zod.number(),
+  "courseName": zod.string(),
+  "courseCode": zod.string().optional(),
+  "semesterId": zod.number().nullish(),
+  "semesterName": zod.string().nullish(),
+  "examType": zod.enum(['midterm', 'internal', 'assignment', 'final']),
+  "examDate": zod.string(),
+  "startTime": zod.string(),
+  "endTime": zod.string(),
+  "room": zod.string(),
+  "maxMarks": zod.number(),
+  "createdAt": zod.string()
+})
+
+
+export const UpdateExamParams = zod.object({
+  "id": zod.coerce.number()
+})
+
+export const UpdateExamBody = zod.object({
+  "courseId": zod.number().optional(),
+  "semesterId": zod.number().nullish(),
+  "examType": zod.enum(['midterm', 'internal', 'assignment', 'final']).optional(),
+  "examDate": zod.string().optional(),
+  "startTime": zod.string().optional(),
+  "endTime": zod.string().optional(),
+  "room": zod.string().optional(),
+  "maxMarks": zod.number().optional()
+})
+
+export const UpdateExamResponse = zod.object({
+  "id": zod.number(),
+  "courseId": zod.number(),
+  "courseName": zod.string(),
+  "courseCode": zod.string().optional(),
+  "semesterId": zod.number().nullish(),
+  "semesterName": zod.string().nullish(),
+  "examType": zod.enum(['midterm', 'internal', 'assignment', 'final']),
+  "examDate": zod.string(),
+  "startTime": zod.string(),
+  "endTime": zod.string(),
+  "room": zod.string(),
+  "maxMarks": zod.number(),
+  "createdAt": zod.string()
+})
+
+
+export const DeleteExamParams = zod.object({
+  "id": zod.coerce.number()
+})
+
+export const DeleteExamResponse = zod.object({
+  "message": zod.string()
+})
+
+
+/**
+ * @summary Get seat assignments for an exam
+ */
+export const GetSeatingParams = zod.object({
+  "id": zod.coerce.number()
+})
+
+export const GetSeatingResponseItem = zod.object({
+  "id": zod.number(),
+  "examId": zod.number(),
+  "studentId": zod.number(),
+  "studentName": zod.string(),
+  "rollNumber": zod.string().nullish(),
+  "courseName": zod.string(),
+  "room": zod.string(),
+  "seatNumber": zod.number(),
+  "createdAt": zod.string()
+})
+export const GetSeatingResponse = zod.array(GetSeatingResponseItem)
+
+
+/**
+ * @summary Generate (or regenerate) seat assignments for an exam and any other exam sharing its room/date/time
+ */
+export const GenerateSeatingParams = zod.object({
+  "id": zod.coerce.number()
+})
+
+
+/**
+ * @summary List revaluation requests (scoped to caller's role)
+ */
+export const ListRevaluationsQueryParams = zod.object({
+  "status": zod.coerce.string().optional()
+})
+
+export const ListRevaluationsResponseItem = zod.object({
+  "id": zod.number(),
+  "markId": zod.number(),
+  "studentId": zod.number(),
+  "studentName": zod.string(),
+  "courseId": zod.number(),
+  "courseName": zod.string(),
+  "examType": zod.string(),
+  "reason": zod.string(),
+  "status": zod.enum(['pending', 'approved', 'rejected']),
+  "originalMarks": zod.number(),
+  "updatedMarks": zod.number().nullish(),
+  "maxMarks": zod.number(),
+  "adminRemark": zod.string().nullish(),
+  "reviewedBy": zod.number().nullish(),
+  "reviewedByName": zod.string().nullish(),
+  "createdAt": zod.string()
+})
+export const ListRevaluationsResponse = zod.array(ListRevaluationsResponseItem)
+
+
+/**
+ * @summary Request revaluation of one of your own mark records
+ */
+export const CreateRevaluationBody = zod.object({
+  "markId": zod.number(),
+  "reason": zod.string()
+})
+
+
+export const GetRevaluationParams = zod.object({
+  "id": zod.coerce.number()
+})
+
+export const GetRevaluationResponse = zod.object({
+  "id": zod.number(),
+  "markId": zod.number(),
+  "studentId": zod.number(),
+  "studentName": zod.string(),
+  "courseId": zod.number(),
+  "courseName": zod.string(),
+  "examType": zod.string(),
+  "reason": zod.string(),
+  "status": zod.enum(['pending', 'approved', 'rejected']),
+  "originalMarks": zod.number(),
+  "updatedMarks": zod.number().nullish(),
+  "maxMarks": zod.number(),
+  "adminRemark": zod.string().nullish(),
+  "reviewedBy": zod.number().nullish(),
+  "reviewedByName": zod.string().nullish(),
+  "createdAt": zod.string()
+})
+
+
+/**
+ * @summary Review a revaluation request (admin, or the faculty teaching that course)
+ */
+export const UpdateRevaluationParams = zod.object({
+  "id": zod.coerce.number()
+})
+
+export const UpdateRevaluationBody = zod.object({
+  "status": zod.enum(['pending', 'approved', 'rejected']).optional(),
+  "updatedMarks": zod.number().optional(),
+  "adminRemark": zod.string().optional()
+})
+
+export const UpdateRevaluationResponse = zod.object({
+  "id": zod.number(),
+  "markId": zod.number(),
+  "studentId": zod.number(),
+  "studentName": zod.string(),
+  "courseId": zod.number(),
+  "courseName": zod.string(),
+  "examType": zod.string(),
+  "reason": zod.string(),
+  "status": zod.enum(['pending', 'approved', 'rejected']),
+  "originalMarks": zod.number(),
+  "updatedMarks": zod.number().nullish(),
+  "maxMarks": zod.number(),
+  "adminRemark": zod.string().nullish(),
+  "reviewedBy": zod.number().nullish(),
+  "reviewedByName": zod.string().nullish(),
+  "createdAt": zod.string()
+})
+
+

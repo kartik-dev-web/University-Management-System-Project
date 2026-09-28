@@ -32,19 +32,26 @@ import type {
   Department,
   DepartmentInput,
   EnrollInput,
+  Exam,
+  ExamInput,
+  ExamUpdate,
   FacultyDashboard,
   GetAttendanceDefaultersParams,
   GetAttendanceSummaryParams,
+  GetHallTicketParams,
   GetResultsParams,
+  HallTicket,
   HealthStatus,
   LeaveInput,
   LeaveRequest,
   LeaveUpdate,
   ListAttendanceParams,
   ListCoursesParams,
+  ListExamsParams,
   ListLeavesParams,
   ListMarksParams,
   ListNoticesParams,
+  ListRevaluationsParams,
   ListTimetableParams,
   ListUsersParams,
   LoginInput,
@@ -56,6 +63,10 @@ import type {
   NoticeInput,
   NoticeUpdate,
   ResultSummary,
+  RevaluationInput,
+  RevaluationRequest,
+  RevaluationUpdate,
+  SeatingAssignment,
   Semester,
   SemesterInput,
   StudentDashboard,
@@ -3683,5 +3694,884 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
         TContext
       > => {
       return useMutation(getDeleteTimetableEntryMutationOptions(options));
+    }
+
+export const getListExamsUrl = (params?: ListExamsParams,) => {
+  const normalizedParams = new URLSearchParams();
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? 'null' : value.toString())
+    }
+  });
+
+  const stringifiedParams = normalizedParams.toString();
+
+  return stringifiedParams.length > 0 ? `/api/exams?${stringifiedParams}` : `/api/exams`
+}
+
+/**
+ * @summary List scheduled exams
+ */
+export const listExams = async (params?: ListExamsParams, options?: RequestInit): Promise<Exam[]> => {
+
+  return customFetch<Exam[]>(getListExamsUrl(params),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getListExamsQueryKey = (params?: ListExamsParams,) => {
+    return [
+    `/api/exams`, ...(params ? [params] : [])
+    ] as const;
+    }
+
+
+export const getListExamsQueryOptions = <TData = Awaited<ReturnType<typeof listExams>>, TError = ErrorType<unknown>>(params?: ListExamsParams, options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof listExams>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getListExamsQueryKey(params);
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof listExams>>> = ({ signal }) => listExams(params, { signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof listExams>>, TError, TData> & { queryKey: QueryKey }
+}
+
+export type ListExamsQueryResult = NonNullable<Awaited<ReturnType<typeof listExams>>>
+export type ListExamsQueryError = ErrorType<unknown>
+
+
+/**
+ * @summary List scheduled exams
+ */
+
+export function useListExams<TData = Awaited<ReturnType<typeof listExams>>, TError = ErrorType<unknown>>(
+ params?: ListExamsParams, options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof listExams>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+
+ ):  UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+
+  const queryOptions = getListExamsQueryOptions(params,options)
+
+  const query = useQuery(queryOptions) as  UseQueryResult<TData, TError> & { queryKey: QueryKey };
+
+  return { ...query, queryKey: queryOptions.queryKey };
+}
+
+
+
+
+
+
+
+export const getCreateExamUrl = () => {
+
+
+
+
+  return `/api/exams`
+}
+
+export const createExam = async (examInput: ExamInput, options?: RequestInit): Promise<Exam> => {
+
+  return customFetch<Exam>(getCreateExamUrl(),
+  {
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...options?.headers },
+    body: JSON.stringify(
+      examInput,)
+  }
+);}
+
+
+
+
+export const getCreateExamMutationOptions = <TError = ErrorType<unknown>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof createExam>>, TError,{data: BodyType<ExamInput>}, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof createExam>>, TError,{data: BodyType<ExamInput>}, TContext> => {
+
+const mutationKey = ['createExam'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof createExam>>, {data: BodyType<ExamInput>}> = (props) => {
+          const {data} = props ?? {};
+
+          return  createExam(data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type CreateExamMutationResult = NonNullable<Awaited<ReturnType<typeof createExam>>>
+    export type CreateExamMutationBody = BodyType<ExamInput>
+    export type CreateExamMutationError = ErrorType<unknown>
+
+    export const useCreateExam = <TError = ErrorType<unknown>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof createExam>>, TError,{data: BodyType<ExamInput>}, TContext>, request?: SecondParameter<typeof customFetch>}
+ ): UseMutationResult<
+        Awaited<ReturnType<typeof createExam>>,
+        TError,
+        {data: BodyType<ExamInput>},
+        TContext
+      > => {
+      return useMutation(getCreateExamMutationOptions(options));
+    }
+
+export const getGetHallTicketUrl = (params?: GetHallTicketParams,) => {
+  const normalizedParams = new URLSearchParams();
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? 'null' : value.toString())
+    }
+  });
+
+  const stringifiedParams = normalizedParams.toString();
+
+  return stringifiedParams.length > 0 ? `/api/exams/hall-ticket?${stringifiedParams}` : `/api/exams/hall-ticket`
+}
+
+/**
+ * @summary Get a student's hall ticket (their scheduled exams and seat assignments)
+ */
+export const getHallTicket = async (params?: GetHallTicketParams, options?: RequestInit): Promise<HallTicket> => {
+
+  return customFetch<HallTicket>(getGetHallTicketUrl(params),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getGetHallTicketQueryKey = (params?: GetHallTicketParams,) => {
+    return [
+    `/api/exams/hall-ticket`, ...(params ? [params] : [])
+    ] as const;
+    }
+
+
+export const getGetHallTicketQueryOptions = <TData = Awaited<ReturnType<typeof getHallTicket>>, TError = ErrorType<unknown>>(params?: GetHallTicketParams, options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof getHallTicket>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getGetHallTicketQueryKey(params);
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof getHallTicket>>> = ({ signal }) => getHallTicket(params, { signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getHallTicket>>, TError, TData> & { queryKey: QueryKey }
+}
+
+export type GetHallTicketQueryResult = NonNullable<Awaited<ReturnType<typeof getHallTicket>>>
+export type GetHallTicketQueryError = ErrorType<unknown>
+
+
+/**
+ * @summary Get a student's hall ticket (their scheduled exams and seat assignments)
+ */
+
+export function useGetHallTicket<TData = Awaited<ReturnType<typeof getHallTicket>>, TError = ErrorType<unknown>>(
+ params?: GetHallTicketParams, options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof getHallTicket>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+
+ ):  UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+
+  const queryOptions = getGetHallTicketQueryOptions(params,options)
+
+  const query = useQuery(queryOptions) as  UseQueryResult<TData, TError> & { queryKey: QueryKey };
+
+  return { ...query, queryKey: queryOptions.queryKey };
+}
+
+
+
+
+
+
+
+export const getGetExamUrl = (id: number,) => {
+
+
+
+
+  return `/api/exams/${id}`
+}
+
+export const getExam = async (id: number, options?: RequestInit): Promise<Exam> => {
+
+  return customFetch<Exam>(getGetExamUrl(id),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getGetExamQueryKey = (id: number,) => {
+    return [
+    `/api/exams/${id}`
+    ] as const;
+    }
+
+
+export const getGetExamQueryOptions = <TData = Awaited<ReturnType<typeof getExam>>, TError = ErrorType<unknown>>(id: number, options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof getExam>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getGetExamQueryKey(id);
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof getExam>>> = ({ signal }) => getExam(id, { signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, enabled: !!(id), ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getExam>>, TError, TData> & { queryKey: QueryKey }
+}
+
+export type GetExamQueryResult = NonNullable<Awaited<ReturnType<typeof getExam>>>
+export type GetExamQueryError = ErrorType<unknown>
+
+
+
+export function useGetExam<TData = Awaited<ReturnType<typeof getExam>>, TError = ErrorType<unknown>>(
+ id: number, options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof getExam>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+
+ ):  UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+
+  const queryOptions = getGetExamQueryOptions(id,options)
+
+  const query = useQuery(queryOptions) as  UseQueryResult<TData, TError> & { queryKey: QueryKey };
+
+  return { ...query, queryKey: queryOptions.queryKey };
+}
+
+
+
+
+
+
+
+export const getUpdateExamUrl = (id: number,) => {
+
+
+
+
+  return `/api/exams/${id}`
+}
+
+export const updateExam = async (id: number,
+    examUpdate: ExamUpdate, options?: RequestInit): Promise<Exam> => {
+
+  return customFetch<Exam>(getUpdateExamUrl(id),
+  {
+    ...options,
+    method: 'PATCH',
+    headers: { 'Content-Type': 'application/json', ...options?.headers },
+    body: JSON.stringify(
+      examUpdate,)
+  }
+);}
+
+
+
+
+export const getUpdateExamMutationOptions = <TError = ErrorType<unknown>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof updateExam>>, TError,{id: number;data: BodyType<ExamUpdate>}, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof updateExam>>, TError,{id: number;data: BodyType<ExamUpdate>}, TContext> => {
+
+const mutationKey = ['updateExam'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof updateExam>>, {id: number;data: BodyType<ExamUpdate>}> = (props) => {
+          const {id,data} = props ?? {};
+
+          return  updateExam(id,data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type UpdateExamMutationResult = NonNullable<Awaited<ReturnType<typeof updateExam>>>
+    export type UpdateExamMutationBody = BodyType<ExamUpdate>
+    export type UpdateExamMutationError = ErrorType<unknown>
+
+    export const useUpdateExam = <TError = ErrorType<unknown>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof updateExam>>, TError,{id: number;data: BodyType<ExamUpdate>}, TContext>, request?: SecondParameter<typeof customFetch>}
+ ): UseMutationResult<
+        Awaited<ReturnType<typeof updateExam>>,
+        TError,
+        {id: number;data: BodyType<ExamUpdate>},
+        TContext
+      > => {
+      return useMutation(getUpdateExamMutationOptions(options));
+    }
+
+export const getDeleteExamUrl = (id: number,) => {
+
+
+
+
+  return `/api/exams/${id}`
+}
+
+export const deleteExam = async (id: number, options?: RequestInit): Promise<MessageResponse> => {
+
+  return customFetch<MessageResponse>(getDeleteExamUrl(id),
+  {
+    ...options,
+    method: 'DELETE'
+
+
+  }
+);}
+
+
+
+
+export const getDeleteExamMutationOptions = <TError = ErrorType<unknown>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof deleteExam>>, TError,{id: number}, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof deleteExam>>, TError,{id: number}, TContext> => {
+
+const mutationKey = ['deleteExam'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof deleteExam>>, {id: number}> = (props) => {
+          const {id} = props ?? {};
+
+          return  deleteExam(id,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type DeleteExamMutationResult = NonNullable<Awaited<ReturnType<typeof deleteExam>>>
+
+    export type DeleteExamMutationError = ErrorType<unknown>
+
+    export const useDeleteExam = <TError = ErrorType<unknown>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof deleteExam>>, TError,{id: number}, TContext>, request?: SecondParameter<typeof customFetch>}
+ ): UseMutationResult<
+        Awaited<ReturnType<typeof deleteExam>>,
+        TError,
+        {id: number},
+        TContext
+      > => {
+      return useMutation(getDeleteExamMutationOptions(options));
+    }
+
+export const getGetSeatingUrl = (id: number,) => {
+
+
+
+
+  return `/api/exams/${id}/seating`
+}
+
+/**
+ * @summary Get seat assignments for an exam
+ */
+export const getSeating = async (id: number, options?: RequestInit): Promise<SeatingAssignment[]> => {
+
+  return customFetch<SeatingAssignment[]>(getGetSeatingUrl(id),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getGetSeatingQueryKey = (id: number,) => {
+    return [
+    `/api/exams/${id}/seating`
+    ] as const;
+    }
+
+
+export const getGetSeatingQueryOptions = <TData = Awaited<ReturnType<typeof getSeating>>, TError = ErrorType<unknown>>(id: number, options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof getSeating>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getGetSeatingQueryKey(id);
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof getSeating>>> = ({ signal }) => getSeating(id, { signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, enabled: !!(id), ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getSeating>>, TError, TData> & { queryKey: QueryKey }
+}
+
+export type GetSeatingQueryResult = NonNullable<Awaited<ReturnType<typeof getSeating>>>
+export type GetSeatingQueryError = ErrorType<unknown>
+
+
+/**
+ * @summary Get seat assignments for an exam
+ */
+
+export function useGetSeating<TData = Awaited<ReturnType<typeof getSeating>>, TError = ErrorType<unknown>>(
+ id: number, options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof getSeating>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+
+ ):  UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+
+  const queryOptions = getGetSeatingQueryOptions(id,options)
+
+  const query = useQuery(queryOptions) as  UseQueryResult<TData, TError> & { queryKey: QueryKey };
+
+  return { ...query, queryKey: queryOptions.queryKey };
+}
+
+
+
+
+
+
+
+export const getGenerateSeatingUrl = (id: number,) => {
+
+
+
+
+  return `/api/exams/${id}/seating`
+}
+
+/**
+ * @summary Generate (or regenerate) seat assignments for an exam and any other exam sharing its room/date/time
+ */
+export const generateSeating = async (id: number, options?: RequestInit): Promise<SeatingAssignment[]> => {
+
+  return customFetch<SeatingAssignment[]>(getGenerateSeatingUrl(id),
+  {
+    ...options,
+    method: 'POST'
+
+
+  }
+);}
+
+
+
+
+export const getGenerateSeatingMutationOptions = <TError = ErrorType<unknown>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof generateSeating>>, TError,{id: number}, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof generateSeating>>, TError,{id: number}, TContext> => {
+
+const mutationKey = ['generateSeating'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof generateSeating>>, {id: number}> = (props) => {
+          const {id} = props ?? {};
+
+          return  generateSeating(id,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type GenerateSeatingMutationResult = NonNullable<Awaited<ReturnType<typeof generateSeating>>>
+
+    export type GenerateSeatingMutationError = ErrorType<unknown>
+
+    /**
+ * @summary Generate (or regenerate) seat assignments for an exam and any other exam sharing its room/date/time
+ */
+export const useGenerateSeating = <TError = ErrorType<unknown>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof generateSeating>>, TError,{id: number}, TContext>, request?: SecondParameter<typeof customFetch>}
+ ): UseMutationResult<
+        Awaited<ReturnType<typeof generateSeating>>,
+        TError,
+        {id: number},
+        TContext
+      > => {
+      return useMutation(getGenerateSeatingMutationOptions(options));
+    }
+
+export const getListRevaluationsUrl = (params?: ListRevaluationsParams,) => {
+  const normalizedParams = new URLSearchParams();
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? 'null' : value.toString())
+    }
+  });
+
+  const stringifiedParams = normalizedParams.toString();
+
+  return stringifiedParams.length > 0 ? `/api/revaluations?${stringifiedParams}` : `/api/revaluations`
+}
+
+/**
+ * @summary List revaluation requests (scoped to caller's role)
+ */
+export const listRevaluations = async (params?: ListRevaluationsParams, options?: RequestInit): Promise<RevaluationRequest[]> => {
+
+  return customFetch<RevaluationRequest[]>(getListRevaluationsUrl(params),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getListRevaluationsQueryKey = (params?: ListRevaluationsParams,) => {
+    return [
+    `/api/revaluations`, ...(params ? [params] : [])
+    ] as const;
+    }
+
+
+export const getListRevaluationsQueryOptions = <TData = Awaited<ReturnType<typeof listRevaluations>>, TError = ErrorType<unknown>>(params?: ListRevaluationsParams, options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof listRevaluations>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getListRevaluationsQueryKey(params);
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof listRevaluations>>> = ({ signal }) => listRevaluations(params, { signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof listRevaluations>>, TError, TData> & { queryKey: QueryKey }
+}
+
+export type ListRevaluationsQueryResult = NonNullable<Awaited<ReturnType<typeof listRevaluations>>>
+export type ListRevaluationsQueryError = ErrorType<unknown>
+
+
+/**
+ * @summary List revaluation requests (scoped to caller's role)
+ */
+
+export function useListRevaluations<TData = Awaited<ReturnType<typeof listRevaluations>>, TError = ErrorType<unknown>>(
+ params?: ListRevaluationsParams, options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof listRevaluations>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+
+ ):  UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+
+  const queryOptions = getListRevaluationsQueryOptions(params,options)
+
+  const query = useQuery(queryOptions) as  UseQueryResult<TData, TError> & { queryKey: QueryKey };
+
+  return { ...query, queryKey: queryOptions.queryKey };
+}
+
+
+
+
+
+
+
+export const getCreateRevaluationUrl = () => {
+
+
+
+
+  return `/api/revaluations`
+}
+
+/**
+ * @summary Request revaluation of one of your own mark records
+ */
+export const createRevaluation = async (revaluationInput: RevaluationInput, options?: RequestInit): Promise<RevaluationRequest> => {
+
+  return customFetch<RevaluationRequest>(getCreateRevaluationUrl(),
+  {
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...options?.headers },
+    body: JSON.stringify(
+      revaluationInput,)
+  }
+);}
+
+
+
+
+export const getCreateRevaluationMutationOptions = <TError = ErrorType<unknown>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof createRevaluation>>, TError,{data: BodyType<RevaluationInput>}, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof createRevaluation>>, TError,{data: BodyType<RevaluationInput>}, TContext> => {
+
+const mutationKey = ['createRevaluation'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof createRevaluation>>, {data: BodyType<RevaluationInput>}> = (props) => {
+          const {data} = props ?? {};
+
+          return  createRevaluation(data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type CreateRevaluationMutationResult = NonNullable<Awaited<ReturnType<typeof createRevaluation>>>
+    export type CreateRevaluationMutationBody = BodyType<RevaluationInput>
+    export type CreateRevaluationMutationError = ErrorType<unknown>
+
+    /**
+ * @summary Request revaluation of one of your own mark records
+ */
+export const useCreateRevaluation = <TError = ErrorType<unknown>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof createRevaluation>>, TError,{data: BodyType<RevaluationInput>}, TContext>, request?: SecondParameter<typeof customFetch>}
+ ): UseMutationResult<
+        Awaited<ReturnType<typeof createRevaluation>>,
+        TError,
+        {data: BodyType<RevaluationInput>},
+        TContext
+      > => {
+      return useMutation(getCreateRevaluationMutationOptions(options));
+    }
+
+export const getGetRevaluationUrl = (id: number,) => {
+
+
+
+
+  return `/api/revaluations/${id}`
+}
+
+export const getRevaluation = async (id: number, options?: RequestInit): Promise<RevaluationRequest> => {
+
+  return customFetch<RevaluationRequest>(getGetRevaluationUrl(id),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getGetRevaluationQueryKey = (id: number,) => {
+    return [
+    `/api/revaluations/${id}`
+    ] as const;
+    }
+
+
+export const getGetRevaluationQueryOptions = <TData = Awaited<ReturnType<typeof getRevaluation>>, TError = ErrorType<unknown>>(id: number, options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof getRevaluation>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getGetRevaluationQueryKey(id);
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof getRevaluation>>> = ({ signal }) => getRevaluation(id, { signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, enabled: !!(id), ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getRevaluation>>, TError, TData> & { queryKey: QueryKey }
+}
+
+export type GetRevaluationQueryResult = NonNullable<Awaited<ReturnType<typeof getRevaluation>>>
+export type GetRevaluationQueryError = ErrorType<unknown>
+
+
+
+export function useGetRevaluation<TData = Awaited<ReturnType<typeof getRevaluation>>, TError = ErrorType<unknown>>(
+ id: number, options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof getRevaluation>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+
+ ):  UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+
+  const queryOptions = getGetRevaluationQueryOptions(id,options)
+
+  const query = useQuery(queryOptions) as  UseQueryResult<TData, TError> & { queryKey: QueryKey };
+
+  return { ...query, queryKey: queryOptions.queryKey };
+}
+
+
+
+
+
+
+
+export const getUpdateRevaluationUrl = (id: number,) => {
+
+
+
+
+  return `/api/revaluations/${id}`
+}
+
+/**
+ * @summary Review a revaluation request (admin, or the faculty teaching that course)
+ */
+export const updateRevaluation = async (id: number,
+    revaluationUpdate: RevaluationUpdate, options?: RequestInit): Promise<RevaluationRequest> => {
+
+  return customFetch<RevaluationRequest>(getUpdateRevaluationUrl(id),
+  {
+    ...options,
+    method: 'PATCH',
+    headers: { 'Content-Type': 'application/json', ...options?.headers },
+    body: JSON.stringify(
+      revaluationUpdate,)
+  }
+);}
+
+
+
+
+export const getUpdateRevaluationMutationOptions = <TError = ErrorType<unknown>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof updateRevaluation>>, TError,{id: number;data: BodyType<RevaluationUpdate>}, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof updateRevaluation>>, TError,{id: number;data: BodyType<RevaluationUpdate>}, TContext> => {
+
+const mutationKey = ['updateRevaluation'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof updateRevaluation>>, {id: number;data: BodyType<RevaluationUpdate>}> = (props) => {
+          const {id,data} = props ?? {};
+
+          return  updateRevaluation(id,data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type UpdateRevaluationMutationResult = NonNullable<Awaited<ReturnType<typeof updateRevaluation>>>
+    export type UpdateRevaluationMutationBody = BodyType<RevaluationUpdate>
+    export type UpdateRevaluationMutationError = ErrorType<unknown>
+
+    /**
+ * @summary Review a revaluation request (admin, or the faculty teaching that course)
+ */
+export const useUpdateRevaluation = <TError = ErrorType<unknown>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof updateRevaluation>>, TError,{id: number;data: BodyType<RevaluationUpdate>}, TContext>, request?: SecondParameter<typeof customFetch>}
+ ): UseMutationResult<
+        Awaited<ReturnType<typeof updateRevaluation>>,
+        TError,
+        {id: number;data: BodyType<RevaluationUpdate>},
+        TContext
+      > => {
+      return useMutation(getUpdateRevaluationMutationOptions(options));
     }
 

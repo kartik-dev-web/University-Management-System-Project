@@ -1,7 +1,7 @@
 import { Router } from "express";
 import { z } from "zod/v4";
 import { db, marksTable, usersTable, coursesTable } from "@workspace/db";
-import { eq, and, sql } from "drizzle-orm";
+import { eq, and, sql, inArray } from "drizzle-orm";
 import { authenticate, requireRole } from "../middlewares/auth";
 import { validateBody } from "../middlewares/validate";
 import { logAudit } from "../lib/audit";
@@ -44,9 +44,28 @@ async function formatMark(m: typeof marksTable.$inferSelect) {
 router.get("/", authenticate, async (req, res) => {
   const { courseId, studentId, examType } = req.query as Record<string, string>;
   const conditions = [];
-  if (courseId) conditions.push(eq(marksTable.courseId, parseInt(courseId, 10)));
-  if (studentId) conditions.push(eq(marksTable.studentId, parseInt(studentId, 10)));
   if (examType) conditions.push(eq(marksTable.examType, examType));
+
+  if (req.user!.role === "student") {
+    conditions.push(eq(marksTable.studentId, req.user!.userId));
+    if (courseId) conditions.push(eq(marksTable.courseId, parseInt(courseId, 10)));
+  } else if (req.user!.role === "faculty") {
+    const myCourses = await db.select({ id: coursesTable.id }).from(coursesTable).where(eq(coursesTable.facultyId, req.user!.userId));
+    const myCourseIds = myCourses.map(c => c.id);
+    if (courseId) {
+      const requestedId = parseInt(courseId, 10);
+      if (!myCourseIds.includes(requestedId)) { res.json([]); return; }
+      conditions.push(eq(marksTable.courseId, requestedId));
+    } else {
+      if (myCourseIds.length === 0) { res.json([]); return; }
+      conditions.push(inArray(marksTable.courseId, myCourseIds));
+    }
+    if (studentId) conditions.push(eq(marksTable.studentId, parseInt(studentId, 10)));
+  } else {
+    if (courseId) conditions.push(eq(marksTable.courseId, parseInt(courseId, 10)));
+    if (studentId) conditions.push(eq(marksTable.studentId, parseInt(studentId, 10)));
+  }
+
   const rows = await db.select().from(marksTable).where(conditions.length > 0 ? and(...conditions) : undefined).orderBy(marksTable.createdAt);
   res.json(await Promise.all(rows.map(formatMark)));
 });
@@ -95,7 +114,11 @@ router.patch("/:id", authenticate, requireRole("admin", "faculty"), validateBody
 router.get("/results", authenticate, async (req, res) => {
   const { studentId, semesterId } = req.query as Record<string, string>;
   const conditions = [];
-  if (studentId) conditions.push(eq(marksTable.studentId, parseInt(studentId, 10)));
+  if (req.user!.role === "student") {
+    conditions.push(eq(marksTable.studentId, req.user!.userId));
+  } else if (studentId) {
+    conditions.push(eq(marksTable.studentId, parseInt(studentId, 10)));
+  }
 
   const rows = await db.select().from(marksTable).where(conditions.length > 0 ? and(...conditions) : undefined);
   const grouped = new Map<string, { studentId: number; courseId: number; marks: typeof marksTable.$inferSelect[] }>();

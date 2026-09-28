@@ -583,6 +583,166 @@ export interface StudentDashboard {
   recentMarks: Mark[];
 }
 
+export type ExamExamType = typeof ExamExamType[keyof typeof ExamExamType];
+
+
+export const ExamExamType = {
+  midterm: 'midterm',
+  internal: 'internal',
+  assignment: 'assignment',
+  final: 'final',
+} as const;
+
+export interface Exam {
+  id: number;
+  courseId: number;
+  courseName: string;
+  courseCode?: string;
+  /** @nullable */
+  semesterId?: number | null;
+  /** @nullable */
+  semesterName?: string | null;
+  examType: ExamExamType;
+  examDate: string;
+  startTime: string;
+  endTime: string;
+  room: string;
+  maxMarks: number;
+  createdAt: string;
+}
+
+export type ExamInputExamType = typeof ExamInputExamType[keyof typeof ExamInputExamType];
+
+
+export const ExamInputExamType = {
+  midterm: 'midterm',
+  internal: 'internal',
+  assignment: 'assignment',
+  final: 'final',
+} as const;
+
+export interface ExamInput {
+  courseId: number;
+  /** @nullable */
+  semesterId?: number | null;
+  examType: ExamInputExamType;
+  examDate: string;
+  startTime: string;
+  endTime: string;
+  room: string;
+  maxMarks?: number;
+}
+
+export type ExamUpdateExamType = typeof ExamUpdateExamType[keyof typeof ExamUpdateExamType];
+
+
+export const ExamUpdateExamType = {
+  midterm: 'midterm',
+  internal: 'internal',
+  assignment: 'assignment',
+  final: 'final',
+} as const;
+
+export interface ExamUpdate {
+  courseId?: number;
+  /** @nullable */
+  semesterId?: number | null;
+  examType?: ExamUpdateExamType;
+  examDate?: string;
+  startTime?: string;
+  endTime?: string;
+  room?: string;
+  maxMarks?: number;
+}
+
+export interface SeatingAssignment {
+  id: number;
+  examId: number;
+  studentId: number;
+  studentName: string;
+  /** @nullable */
+  rollNumber?: string | null;
+  courseName: string;
+  room: string;
+  seatNumber: number;
+  createdAt: string;
+}
+
+export interface HallTicketEntry {
+  examId: number;
+  courseName: string;
+  courseCode: string;
+  examType: string;
+  examDate: string;
+  startTime: string;
+  endTime: string;
+  room: string;
+  /** @nullable */
+  seatNumber?: number | null;
+}
+
+export interface HallTicket {
+  studentId: number;
+  studentName: string;
+  /** @nullable */
+  rollNumber?: string | null;
+  /** @nullable */
+  departmentName?: string | null;
+  entries: HallTicketEntry[];
+}
+
+export type RevaluationRequestStatus = typeof RevaluationRequestStatus[keyof typeof RevaluationRequestStatus];
+
+
+export const RevaluationRequestStatus = {
+  pending: 'pending',
+  approved: 'approved',
+  rejected: 'rejected',
+} as const;
+
+export interface RevaluationRequest {
+  id: number;
+  markId: number;
+  studentId: number;
+  studentName: string;
+  courseId: number;
+  courseName: string;
+  examType: string;
+  reason: string;
+  status: RevaluationRequestStatus;
+  originalMarks: number;
+  /** @nullable */
+  updatedMarks?: number | null;
+  maxMarks: number;
+  /** @nullable */
+  adminRemark?: string | null;
+  /** @nullable */
+  reviewedBy?: number | null;
+  /** @nullable */
+  reviewedByName?: string | null;
+  createdAt: string;
+}
+
+export interface RevaluationInput {
+  markId: number;
+  reason: string;
+}
+
+export type RevaluationUpdateStatus = typeof RevaluationUpdateStatus[keyof typeof RevaluationUpdateStatus];
+
+
+export const RevaluationUpdateStatus = {
+  pending: 'pending',
+  approved: 'approved',
+  rejected: 'rejected',
+} as const;
+
+export interface RevaluationUpdate {
+  status?: RevaluationUpdateStatus;
+  updatedMarks?: number;
+  adminRemark?: string;
+}
+
 export type ListUsersParams = {
 role?: string;
 departmentId?: number;
@@ -641,5 +801,19 @@ departmentId?: number;
 courseId?: number;
 facultyId?: number;
 dayOfWeek?: string;
+};
+
+export type ListExamsParams = {
+courseId?: number;
+semesterId?: number;
+};
+
+export type GetHallTicketParams = {
+studentId?: number;
+semesterId?: number;
+};
+
+export type ListRevaluationsParams = {
+status?: string;
 };
 

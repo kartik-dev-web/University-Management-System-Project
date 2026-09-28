@@ -9,3 +9,6 @@ export * from "./notices";
 export * from "./leave_requests";
 export * from "./timetable";
 export * from "./audit_logs";
+export * from "./exams";
+export * from "./exam_seating";
+export * from "./revaluation_requests";
