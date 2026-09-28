@@ -1,9 +1,18 @@
 import { Router } from "express";
+import { z } from "zod/v4";
 import { db, departmentsTable, usersTable, coursesTable } from "@workspace/db";
 import { eq, and, sql } from "drizzle-orm";
 import { authenticate, requireRole } from "../middlewares/auth";
+import { validateBody } from "../middlewares/validate";
 
 const router = Router();
+
+const departmentSchema = z.object({
+  name: z.string().min(1),
+  code: z.string().min(1),
+  description: z.string().optional().nullable(),
+  headId: z.number().int().optional().nullable(),
+});
 
 async function formatDept(d: typeof departmentsTable.$inferSelect) {
   let headName: string | null = null;
@@ -23,22 +32,21 @@ router.get("/", authenticate, async (_req, res) => {
   res.json(data);
 });
 
-router.post("/", authenticate, requireRole("admin"), async (req, res) => {
+router.post("/", authenticate, requireRole("admin"), validateBody(departmentSchema), async (req, res) => {
   const { name, code, description, headId } = req.body;
-  if (!name || !code) { res.status(400).json({ error: "name and code are required" }); return; }
   const [d] = await db.insert(departmentsTable).values({ name, code, description, headId: headId ?? null }).returning();
   res.status(201).json(await formatDept(d));
 });
 
 router.get("/:id", authenticate, async (req, res) => {
-  const id = parseInt(req.params.id, 10);
+  const id = parseInt(req.params.id as string, 10);
   const [d] = await db.select().from(departmentsTable).where(eq(departmentsTable.id, id)).limit(1);
   if (!d) { res.status(404).json({ error: "Department not found" }); return; }
   res.json(await formatDept(d));
 });
 
-router.patch("/:id", authenticate, requireRole("admin"), async (req, res) => {
-  const id = parseInt(req.params.id, 10);
+router.patch("/:id", authenticate, requireRole("admin"), validateBody(departmentSchema.partial()), async (req, res) => {
+  const id = parseInt(req.params.id as string, 10);
   const { name, code, description, headId } = req.body;
   const update: Record<string, unknown> = {};
   if (name !== undefined) update.name = name;
@@ -51,7 +59,7 @@ router.patch("/:id", authenticate, requireRole("admin"), async (req, res) => {
 });
 
 router.delete("/:id", authenticate, requireRole("admin"), async (req, res) => {
-  const id = parseInt(req.params.id, 10);
+  const id = parseInt(req.params.id as string, 10);
   await db.delete(departmentsTable).where(eq(departmentsTable.id, id));
   res.json({ message: "Department deleted" });
 });

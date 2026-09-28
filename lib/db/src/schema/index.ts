@@ -8,3 +8,4 @@ export * from "./marks";
 export * from "./notices";
 export * from "./leave_requests";
 export * from "./timetable";
+export * from "./audit_logs";

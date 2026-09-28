@@ -31,12 +31,29 @@ router.get("/admin", authenticate, requireRole("admin"), async (req, res) => {
     return { name: d.name, studentCount: sc, facultyCount: fc };
   }));
 
-  const months = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
-  const now = new Date();
-  const attendanceTrend = months.slice(0, now.getMonth() + 1).map((m, i) => ({
-    month: m,
-    percentage: 70 + Math.floor(Math.random() * 20),
-  }));
+  const monthNames = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+  const attendanceByMonth = await db
+    .select({
+      yearMonth: sql<string>`substring(${attendanceTable.date}, 1, 7)`,
+      status: attendanceTable.status,
+      count: sql<number>`count(*)::int`,
+    })
+    .from(attendanceTable)
+    .groupBy(sql`substring(${attendanceTable.date}, 1, 7)`, attendanceTable.status);
+
+  const trendMap = new Map<string, { present: number; total: number }>();
+  for (const row of attendanceByMonth) {
+    const entry = trendMap.get(row.yearMonth) ?? { present: 0, total: 0 };
+    entry.total += row.count;
+    if (row.status === "present") entry.present += row.count;
+    trendMap.set(row.yearMonth, entry);
+  }
+  const attendanceTrend = Array.from(trendMap.entries())
+    .sort(([a], [b]) => a.localeCompare(b))
+    .map(([yearMonth, { present, total }]) => ({
+      month: monthNames[parseInt(yearMonth.slice(5, 7), 10) - 1] ?? yearMonth,
+      percentage: total > 0 ? Math.round((present / total) * 100) : 0,
+    }));
 
   const noticesWithAuthor = await Promise.all(recentNotices.map(async (n) => {
     const [author] = await db.select({ name: usersTable.name }).from(usersTable).where(eq(usersTable.id, n.authorId)).limit(1);

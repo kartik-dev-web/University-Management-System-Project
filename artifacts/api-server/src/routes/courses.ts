@@ -1,9 +1,25 @@
 import { Router } from "express";
+import { z } from "zod/v4";
 import { db, coursesTable, departmentsTable, semestersTable, usersTable, enrollmentsTable } from "@workspace/db";
 import { eq, ilike, and, sql, inArray } from "drizzle-orm";
 import { authenticate, requireRole } from "../middlewares/auth";
+import { validateBody } from "../middlewares/validate";
 
 const router = Router();
+
+const courseSchema = z.object({
+  name: z.string().min(1),
+  code: z.string().min(1),
+  credits: z.number().int().positive(),
+  departmentId: z.number().int().optional().nullable(),
+  semesterId: z.number().int().optional().nullable(),
+  facultyId: z.number().int().optional().nullable(),
+  description: z.string().optional().nullable(),
+});
+
+const enrollSchema = z.object({
+  studentId: z.number().int(),
+});
 
 async function formatCourse(c: typeof coursesTable.$inferSelect) {
   let departmentName: string | null = null;
@@ -35,9 +51,8 @@ router.get("/", authenticate, async (req, res) => {
   res.json(await Promise.all(rows.map(formatCourse)));
 });
 
-router.post("/", authenticate, requireRole("admin"), async (req, res) => {
+router.post("/", authenticate, requireRole("admin"), validateBody(courseSchema), async (req, res) => {
   const { name, code, credits, departmentId, semesterId, facultyId, description } = req.body;
-  if (!name || !code || !credits) { res.status(400).json({ error: "name, code, credits required" }); return; }
   const [c] = await db.insert(coursesTable).values({ name, code, credits, departmentId: departmentId ?? null, semesterId: semesterId ?? null, facultyId: facultyId ?? null, description }).returning();
   res.status(201).json(await formatCourse(c));
 });
@@ -57,14 +72,14 @@ router.get("/my", authenticate, async (req, res) => {
 });
 
 router.get("/:id", authenticate, async (req, res) => {
-  const id = parseInt(req.params.id, 10);
+  const id = parseInt(req.params.id as string, 10);
   const [c] = await db.select().from(coursesTable).where(eq(coursesTable.id, id)).limit(1);
   if (!c) { res.status(404).json({ error: "Course not found" }); return; }
   res.json(await formatCourse(c));
 });
 
-router.patch("/:id", authenticate, requireRole("admin"), async (req, res) => {
-  const id = parseInt(req.params.id, 10);
+router.patch("/:id", authenticate, requireRole("admin"), validateBody(courseSchema.partial()), async (req, res) => {
+  const id = parseInt(req.params.id as string, 10);
   const { name, code, credits, departmentId, semesterId, facultyId, description } = req.body;
   const update: Record<string, unknown> = {};
   if (name !== undefined) update.name = name;
@@ -80,13 +95,13 @@ router.patch("/:id", authenticate, requireRole("admin"), async (req, res) => {
 });
 
 router.delete("/:id", authenticate, requireRole("admin"), async (req, res) => {
-  const id = parseInt(req.params.id, 10);
+  const id = parseInt(req.params.id as string, 10);
   await db.delete(coursesTable).where(eq(coursesTable.id, id));
   res.json({ message: "Course deleted" });
 });
 
-router.get("/:id/students", authenticate, async (req, res) => {
-  const id = parseInt(req.params.id, 10);
+router.get("/:id/students", authenticate, requireRole("admin", "faculty"), async (req, res) => {
+  const id = parseInt(req.params.id as string, 10);
   const enrollments = await db.select({ studentId: enrollmentsTable.studentId }).from(enrollmentsTable).where(eq(enrollmentsTable.courseId, id));
   const ids = enrollments.map(e => e.studentId);
   if (ids.length === 0) { res.json([]); return; }
@@ -94,10 +109,9 @@ router.get("/:id/students", authenticate, async (req, res) => {
   res.json(rows.map(u => ({ id: u.id, name: u.name, email: u.email, role: u.role, phone: u.phone ?? null, avatar: u.avatar ?? null, departmentId: u.departmentId ?? null, departmentName: null, rollNumber: u.rollNumber ?? null, employeeId: u.employeeId ?? null, semesterId: u.semesterId ?? null, semesterName: null, isActive: u.isActive, createdAt: u.createdAt.toISOString() })));
 });
 
-router.post("/:id/enroll", authenticate, requireRole("admin"), async (req, res) => {
-  const id = parseInt(req.params.id, 10);
+router.post("/:id/enroll", authenticate, requireRole("admin"), validateBody(enrollSchema), async (req, res) => {
+  const id = parseInt(req.params.id as string, 10);
   const { studentId } = req.body;
-  if (!studentId) { res.status(400).json({ error: "studentId required" }); return; }
   await db.insert(enrollmentsTable).values({ courseId: id, studentId }).onConflictDoNothing();
   res.status(201).json({ message: "Student enrolled" });
 });

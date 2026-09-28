@@ -1,9 +1,29 @@
 import { Router } from "express";
+import { z } from "zod/v4";
 import { db, marksTable, usersTable, coursesTable } from "@workspace/db";
 import { eq, and, sql } from "drizzle-orm";
-import { authenticate } from "../middlewares/auth";
+import { authenticate, requireRole } from "../middlewares/auth";
+import { validateBody } from "../middlewares/validate";
+import { logAudit } from "../lib/audit";
 
 const router = Router();
+
+const createMarkSchema = z.object({
+  studentId: z.number().int(),
+  courseId: z.number().int(),
+  examType: z.enum(["midterm", "internal", "assignment", "final"]),
+  marksObtained: z.number().min(0),
+  maxMarks: z.number().positive(),
+  grade: z.string().optional(),
+  remarks: z.string().optional().nullable(),
+});
+
+const updateMarkSchema = z.object({
+  marksObtained: z.number().min(0),
+  maxMarks: z.number().positive(),
+  grade: z.string().optional(),
+  remarks: z.string().optional().nullable(),
+}).partial();
 
 function computeGrade(pct: number): string {
   if (pct >= 90) return "O";
@@ -31,18 +51,32 @@ router.get("/", authenticate, async (req, res) => {
   res.json(await Promise.all(rows.map(formatMark)));
 });
 
-router.post("/", authenticate, async (req, res) => {
+router.post("/", authenticate, requireRole("admin", "faculty"), validateBody(createMarkSchema), async (req, res) => {
   const { studentId, courseId, examType, marksObtained, maxMarks, grade, remarks } = req.body;
-  if (!studentId || !courseId || !examType || marksObtained == null || !maxMarks) {
-    res.status(400).json({ error: "studentId, courseId, examType, marksObtained, maxMarks required" }); return;
+  if (req.user!.role === "faculty") {
+    const [course] = await db.select({ facultyId: coursesTable.facultyId }).from(coursesTable).where(eq(coursesTable.id, courseId)).limit(1);
+    if (!course || course.facultyId !== req.user!.userId) {
+      res.status(403).json({ error: "You can only enter marks for your own courses" });
+      return;
+    }
   }
   const computedGrade = grade ?? computeGrade((marksObtained / maxMarks) * 100);
   const [m] = await db.insert(marksTable).values({ studentId, courseId, examType, marksObtained, maxMarks, grade: computedGrade, remarks }).returning();
+  await logAudit(req, "mark.create", "mark", m.id, { studentId, courseId, examType, marksObtained, maxMarks });
   res.status(201).json(await formatMark(m));
 });
 
-router.patch("/:id", authenticate, async (req, res) => {
-  const id = parseInt(req.params.id, 10);
+router.patch("/:id", authenticate, requireRole("admin", "faculty"), validateBody(updateMarkSchema), async (req, res) => {
+  const id = parseInt(req.params.id as string, 10);
+  const [existing] = await db.select().from(marksTable).where(eq(marksTable.id, id)).limit(1);
+  if (!existing) { res.status(404).json({ error: "Mark not found" }); return; }
+  if (req.user!.role === "faculty") {
+    const [course] = await db.select({ facultyId: coursesTable.facultyId }).from(coursesTable).where(eq(coursesTable.id, existing.courseId)).limit(1);
+    if (!course || course.facultyId !== req.user!.userId) {
+      res.status(403).json({ error: "You can only edit marks for your own courses" });
+      return;
+    }
+  }
   const { marksObtained, maxMarks, grade, remarks } = req.body;
   const update: Record<string, unknown> = {};
   if (marksObtained !== undefined) update.marksObtained = marksObtained;
@@ -54,6 +88,7 @@ router.patch("/:id", authenticate, async (req, res) => {
   }
   const [m] = await db.update(marksTable).set(update).where(eq(marksTable.id, id)).returning();
   if (!m) { res.status(404).json({ error: "Mark not found" }); return; }
+  await logAudit(req, "mark.update", "mark", m.id, { fields: Object.keys(update) });
   res.json(await formatMark(m));
 });
 

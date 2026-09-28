@@ -1,9 +1,32 @@
 import { Router } from "express";
+import { z } from "zod/v4";
 import { db, timetableTable, coursesTable, usersTable, departmentsTable } from "@workspace/db";
 import { eq, and } from "drizzle-orm";
 import { authenticate, requireRole } from "../middlewares/auth";
+import { validateBody } from "../middlewares/validate";
 
 const router = Router();
+
+const timetableSchema = z.object({
+  courseId: z.number().int(),
+  facultyId: z.number().int(),
+  dayOfWeek: z.enum(["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"]),
+  startTime: z.string().min(1),
+  endTime: z.string().min(1),
+  room: z.string().min(1),
+});
+
+async function checkConflict(params: { dayOfWeek: string; startTime: string; endTime: string; facultyId: number; room: string; excludeId?: number }) {
+  const rows = await db.select().from(timetableTable).where(eq(timetableTable.dayOfWeek, params.dayOfWeek));
+  for (const row of rows) {
+    if (params.excludeId !== undefined && row.id === params.excludeId) continue;
+    const overlaps = params.startTime < row.endTime && row.startTime < params.endTime;
+    if (!overlaps) continue;
+    if (row.facultyId === params.facultyId) return { conflictType: "faculty" as const, entry: row };
+    if (row.room === params.room) return { conflictType: "room" as const, entry: row };
+  }
+  return null;
+}
 
 async function formatEntry(t: typeof timetableTable.$inferSelect) {
   const [course] = await db.select({ name: coursesTable.name, code: coursesTable.code, departmentId: coursesTable.departmentId }).from(coursesTable).where(eq(coursesTable.id, t.courseId)).limit(1);
@@ -26,16 +49,42 @@ router.get("/", authenticate, async (req, res) => {
   res.json(await Promise.all(rows.map(formatEntry)));
 });
 
-router.post("/", authenticate, requireRole("admin"), async (req, res) => {
+router.post("/", authenticate, requireRole("admin"), validateBody(timetableSchema), async (req, res) => {
   const { courseId, facultyId, dayOfWeek, startTime, endTime, room } = req.body;
-  if (!courseId || !facultyId || !dayOfWeek || !startTime || !endTime || !room) { res.status(400).json({ error: "all fields required" }); return; }
+  const conflict = await checkConflict({ dayOfWeek, startTime, endTime, facultyId, room });
+  if (conflict) {
+    res.status(409).json({
+      error: conflict.conflictType === "faculty"
+        ? "This faculty member is already scheduled at this time"
+        : "This room is already booked at this time",
+    });
+    return;
+  }
   const [t] = await db.insert(timetableTable).values({ courseId, facultyId, dayOfWeek, startTime, endTime, room }).returning();
   res.status(201).json(await formatEntry(t));
 });
 
-router.patch("/:id", authenticate, requireRole("admin"), async (req, res) => {
-  const id = parseInt(req.params.id, 10);
+router.patch("/:id", authenticate, requireRole("admin"), validateBody(timetableSchema.partial()), async (req, res) => {
+  const id = parseInt(req.params.id as string, 10);
+  const [existing] = await db.select().from(timetableTable).where(eq(timetableTable.id, id)).limit(1);
+  if (!existing) { res.status(404).json({ error: "Entry not found" }); return; }
   const { courseId, facultyId, dayOfWeek, startTime, endTime, room } = req.body;
+  const conflict = await checkConflict({
+    dayOfWeek: dayOfWeek ?? existing.dayOfWeek,
+    startTime: startTime ?? existing.startTime,
+    endTime: endTime ?? existing.endTime,
+    facultyId: facultyId ?? existing.facultyId,
+    room: room ?? existing.room,
+    excludeId: id,
+  });
+  if (conflict) {
+    res.status(409).json({
+      error: conflict.conflictType === "faculty"
+        ? "This faculty member is already scheduled at this time"
+        : "This room is already booked at this time",
+    });
+    return;
+  }
   const update: Record<string, unknown> = {};
   if (courseId !== undefined) update.courseId = courseId;
   if (facultyId !== undefined) update.facultyId = facultyId;
@@ -49,7 +98,7 @@ router.patch("/:id", authenticate, requireRole("admin"), async (req, res) => {
 });
 
 router.delete("/:id", authenticate, requireRole("admin"), async (req, res) => {
-  const id = parseInt(req.params.id, 10);
+  const id = parseInt(req.params.id as string, 10);
   await db.delete(timetableTable).where(eq(timetableTable.id, id));
   res.json({ message: "Timetable entry deleted" });
 });

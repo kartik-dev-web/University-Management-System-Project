@@ -1,12 +1,22 @@
 import { Router } from "express";
 import bcrypt from "bcryptjs";
+import rateLimit from "express-rate-limit";
 import { db, usersTable, departmentsTable, semestersTable } from "@workspace/db";
 import { eq } from "drizzle-orm";
 import { authenticate, signToken } from "../middlewares/auth";
+import { logAudit } from "../lib/audit";
 
 const router = Router();
 
-router.post("/login", async (req, res) => {
+const loginLimiter = rateLimit({
+  windowMs: 15 * 60 * 1000,
+  limit: 10,
+  standardHeaders: true,
+  legacyHeaders: false,
+  message: { error: "Too many login attempts. Please try again later." },
+});
+
+router.post("/login", loginLimiter, async (req, res) => {
   const { email, password } = req.body as { email: string; password: string };
   if (!email || !password) {
     res.status(400).json({ error: "Email and password are required" });
@@ -15,20 +25,25 @@ router.post("/login", async (req, res) => {
 
   const [user] = await db.select().from(usersTable).where(eq(usersTable.email, email.toLowerCase())).limit(1);
   if (!user) {
+    await logAudit(req, "auth.login.failed", "user", null, { email: email.toLowerCase(), reason: "unknown_email" });
     res.status(401).json({ error: "Invalid credentials" });
     return;
   }
 
   const valid = await bcrypt.compare(password, user.passwordHash);
   if (!valid) {
+    await logAudit(req, "auth.login.failed", "user", user.id, { reason: "invalid_password" }, { userId: user.id, email: user.email });
     res.status(401).json({ error: "Invalid credentials" });
     return;
   }
 
   if (!user.isActive) {
+    await logAudit(req, "auth.login.failed", "user", user.id, { reason: "inactive_account" }, { userId: user.id, email: user.email });
     res.status(403).json({ error: "Account is inactive" });
     return;
   }
+
+  await logAudit(req, "auth.login.success", "user", user.id, undefined, { userId: user.id, email: user.email });
 
   const token = signToken({ userId: user.id, role: user.role, email: user.email });
 

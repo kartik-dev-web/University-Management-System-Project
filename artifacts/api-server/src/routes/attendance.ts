@@ -1,9 +1,21 @@
 import { Router } from "express";
+import { z } from "zod/v4";
 import { db, attendanceTable, usersTable, coursesTable } from "@workspace/db";
 import { eq, and, sql } from "drizzle-orm";
-import { authenticate } from "../middlewares/auth";
+import { authenticate, requireRole } from "../middlewares/auth";
+import { validateBody } from "../middlewares/validate";
+import { logAudit } from "../lib/audit";
 
 const router = Router();
+
+const markAttendanceSchema = z.object({
+  courseId: z.number().int(),
+  date: z.string().min(1),
+  records: z.array(z.object({
+    studentId: z.number().int(),
+    status: z.enum(["present", "absent", "late"]),
+  })).min(1),
+});
 
 router.get("/", authenticate, async (req, res) => {
   const { courseId, studentId, date, month } = req.query as Record<string, string>;
@@ -27,9 +39,17 @@ router.get("/", authenticate, async (req, res) => {
   res.json(result);
 });
 
-router.post("/", authenticate, async (req, res) => {
+router.post("/", authenticate, requireRole("admin", "faculty"), validateBody(markAttendanceSchema), async (req, res) => {
   const { courseId, date, records } = req.body as { courseId: number; date: string; records: Array<{ studentId: number; status: string }> };
-  if (!courseId || !date || !records?.length) { res.status(400).json({ error: "courseId, date, records required" }); return; }
+
+  if (req.user!.role === "faculty") {
+    const [course] = await db.select({ facultyId: coursesTable.facultyId }).from(coursesTable).where(eq(coursesTable.id, courseId)).limit(1);
+    if (!course || course.facultyId !== req.user!.userId) {
+      res.status(403).json({ error: "You can only mark attendance for your own courses" });
+      return;
+    }
+  }
+
   const markedBy = req.user!.userId;
 
   for (const record of records) {
@@ -40,6 +60,7 @@ router.post("/", authenticate, async (req, res) => {
       await db.insert(attendanceTable).values({ studentId: record.studentId, courseId, date, status: record.status, markedBy });
     }
   }
+  await logAudit(req, "attendance.mark", "course", courseId, { date, recordCount: records.length });
   res.status(201).json({ message: "Attendance marked successfully" });
 });
 

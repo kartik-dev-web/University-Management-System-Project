@@ -175,11 +175,11 @@ async function seed() {
 
   await db.insert(noticesTable).values([
     { title: "Welcome to Semester 2", content: "Classes begin July 14. Please check your timetable.", target: "all", authorId: admin.id, isPinned: true },
-    { title: "Mid-term Exam Schedule Released", content: "Mid-term exams start next month. See the notice board for the full schedule.", target: "student", authorId: admin.id, isPinned: true },
+    { title: "Mid-term Exam Schedule Released", content: "Mid-term exams start next month. See the notice board for the full schedule.", target: "students", authorId: admin.id, isPinned: true },
     { title: "Faculty Meeting", content: "Department heads meeting on Friday at 3 PM.", target: "faculty", authorId: admin.id, isPinned: false },
     { title: "Library Hours Extended", content: "Library will remain open until 10 PM during exam season.", target: "all", authorId: admin.id, isPinned: false },
-    { title: "Fee Payment Deadline", content: "Semester fee payment deadline is the end of this month.", target: "student", authorId: admin.id, isPinned: false },
-    { title: "Placement Drive", content: "Campus placement drive scheduled next week. Register with the placement cell.", target: "student", authorId: admin.id, isPinned: false },
+    { title: "Fee Payment Deadline", content: "Semester fee payment deadline is the end of this month.", target: "students", authorId: admin.id, isPinned: false },
+    { title: "Placement Drive", content: "Campus placement drive scheduled next week. Register with the placement cell.", target: "students", authorId: admin.id, isPinned: false },
     { title: "Holiday Notice", content: "Institute will remain closed for the upcoming public holiday.", target: "all", authorId: admin.id, isPinned: false },
     { title: "Faculty Development Program", content: "FDP on modern pedagogy scheduled for faculty members.", target: "faculty", authorId: admin.id, isPinned: false },
   ]);
