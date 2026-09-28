@@ -1,7 +1,11 @@
 import { Request, Response, NextFunction } from "express";
 import jwt from "jsonwebtoken";
 
-const JWT_SECRET = process.env.SESSION_SECRET ?? "university-ms-secret-key";
+if (!process.env.SESSION_SECRET) {
+  throw new Error("SESSION_SECRET must be set. Did you forget to configure it?");
+}
+
+const JWT_SECRET = process.env.SESSION_SECRET;
 
 export interface JwtPayload {
   userId: number;
