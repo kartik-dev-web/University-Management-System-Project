@@ -1,5 +1,5 @@
 import { Request } from "express";
-import { db, auditLogsTable } from "@workspace/db";
+import { AuditLogModel } from "@workspace/db";
 
 export async function logAudit(
   req: Request,
@@ -10,7 +10,7 @@ export async function logAudit(
   actor?: { userId: number | null; email: string | null },
 ) {
   try {
-    await db.insert(auditLogsTable).values({
+    await AuditLogModel.create({
       userId: actor ? actor.userId : req.user?.userId ?? null,
       userEmail: actor ? actor.email : req.user?.email ?? null,
       action,

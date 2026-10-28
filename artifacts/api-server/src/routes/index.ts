@@ -13,10 +13,12 @@ import leavesRouter from "./leaves";
 import timetableRouter from "./timetable";
 import examsRouter from "./exams";
 import revaluationsRouter from "./revaluations";
+import { ensureDb } from "../middlewares/db";
 
 const router: IRouter = Router();
 
 router.use(healthRouter);
+router.use(ensureDb);
 router.use("/auth", authRouter);
 router.use("/dashboard", dashboardRouter);
 router.use("/users", usersRouter);

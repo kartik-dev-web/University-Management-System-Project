@@ -1,10 +1,10 @@
 import { Router } from "express";
 import { z } from "zod/v4";
-import { db, leaveRequestsTable, usersTable } from "@workspace/db";
-import { eq, and } from "drizzle-orm";
+import { LeaveRequestModel, UserModel, type LeaveRequest } from "@workspace/db";
 import { authenticate, requireRole } from "../middlewares/auth";
 import { validateBody } from "../middlewares/validate";
 import { logAudit } from "../lib/audit";
+import { lookup, nameOf } from "../lib/lookup";
 
 const router = Router();
 
@@ -20,42 +20,48 @@ const reviewLeaveSchema = z.object({
   adminRemark: z.string().optional().nullable(),
 }).partial();
 
-async function formatLeave(l: typeof leaveRequestsTable.$inferSelect) {
-  const [user] = await db.select({ name: usersTable.name, role: usersTable.role }).from(usersTable).where(eq(usersTable.id, l.userId)).limit(1);
-  let reviewedByName: string | null = null;
-  if (l.reviewedBy) {
-    const [r] = await db.select({ name: usersTable.name }).from(usersTable).where(eq(usersTable.id, l.reviewedBy)).limit(1);
-    reviewedByName = r?.name ?? null;
-  }
-  return { id: l.id, userId: l.userId, userName: user?.name ?? "", userRole: user?.role ?? "student", type: l.type, fromDate: l.fromDate, toDate: l.toDate, reason: l.reason, status: l.status, adminRemark: l.adminRemark ?? null, reviewedBy: l.reviewedBy ?? null, reviewedByName, createdAt: l.createdAt.toISOString() };
+async function formatLeaves(leaves: LeaveRequest[]) {
+  const [users, reviewers] = await Promise.all([
+    lookup(UserModel, leaves.map(l => l.userId), ["name", "role"]),
+    lookup(UserModel, leaves.map(l => l.reviewedBy), ["name"]),
+  ]);
+  return leaves.map(l => {
+    const user = users.get(l.userId);
+    return {
+      id: l.id, userId: l.userId, userName: user?.name ?? "", userRole: user?.role ?? "student",
+      type: l.type, fromDate: l.fromDate, toDate: l.toDate, reason: l.reason, status: l.status,
+      adminRemark: l.adminRemark ?? null, reviewedBy: l.reviewedBy ?? null,
+      reviewedByName: nameOf(reviewers, l.reviewedBy), createdAt: l.createdAt.toISOString(),
+    };
+  });
 }
 
 router.get("/", authenticate, async (req, res) => {
   const { status, userId } = req.query as Record<string, string>;
-  const conditions = [];
-  if (status) conditions.push(eq(leaveRequestsTable.status, status));
-  if (userId) conditions.push(eq(leaveRequestsTable.userId, parseInt(userId, 10)));
-  else if (req.user!.role !== "admin") conditions.push(eq(leaveRequestsTable.userId, req.user!.userId));
-  const rows = await db.select().from(leaveRequestsTable).where(conditions.length > 0 ? and(...conditions) : undefined).orderBy(leaveRequestsTable.createdAt);
-  res.json(await Promise.all(rows.map(formatLeave)));
+  const filter: Record<string, unknown> = {};
+  if (status) filter.status = status;
+  if (userId) filter.userId = parseInt(userId, 10);
+  else if (req.user!.role !== "admin") filter.userId = req.user!.userId;
+  const rows = await LeaveRequestModel.find(filter).sort({ createdAt: 1, id: 1 }).lean();
+  res.json(await formatLeaves(rows));
 });
 
 router.post("/", authenticate, validateBody(createLeaveSchema), async (req, res) => {
   const { type, fromDate, toDate, reason } = req.body;
-  const [l] = await db.insert(leaveRequestsTable).values({ userId: req.user!.userId, type, fromDate, toDate, reason, status: "pending" }).returning();
+  const l = (await LeaveRequestModel.create({ userId: req.user!.userId, type, fromDate, toDate, reason, status: "pending" })).toObject();
   await logAudit(req, "leave.create", "leave_request", l.id, { type, fromDate, toDate });
-  res.status(201).json(await formatLeave(l));
+  res.status(201).json((await formatLeaves([l]))[0]);
 });
 
 router.get("/:id", authenticate, async (req, res) => {
   const id = parseInt(req.params.id as string, 10);
-  const [l] = await db.select().from(leaveRequestsTable).where(eq(leaveRequestsTable.id, id)).limit(1);
+  const l = await LeaveRequestModel.findOne({ id }).lean();
   if (!l) { res.status(404).json({ error: "Leave request not found" }); return; }
   if (req.user!.role !== "admin" && l.userId !== req.user!.userId) {
     res.status(403).json({ error: "Forbidden" });
     return;
   }
-  res.json(await formatLeave(l));
+  res.json((await formatLeaves([l]))[0]);
 });
 
 router.patch("/:id", authenticate, requireRole("admin"), validateBody(reviewLeaveSchema), async (req, res) => {
@@ -64,10 +70,10 @@ router.patch("/:id", authenticate, requireRole("admin"), validateBody(reviewLeav
   const update: Record<string, unknown> = {};
   if (status !== undefined) { update.status = status; update.reviewedBy = req.user!.userId; }
   if (adminRemark !== undefined) update.adminRemark = adminRemark;
-  const [l] = await db.update(leaveRequestsTable).set(update).where(eq(leaveRequestsTable.id, id)).returning();
+  const l = await LeaveRequestModel.findOneAndUpdate({ id }, { $set: update }, { returnDocument: "after", runValidators: true }).lean();
   if (!l) { res.status(404).json({ error: "Leave request not found" }); return; }
   await logAudit(req, "leave.review", "leave_request", l.id, { status, adminRemark });
-  res.json(await formatLeave(l));
+  res.json((await formatLeaves([l]))[0]);
 });
 
 export default router;

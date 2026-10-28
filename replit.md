@@ -9,8 +9,9 @@ A full-stack academic management portal for three roles — Admin, Faculty, and 
 - `pnpm run typecheck` — full typecheck across all packages
 - `pnpm run build` — typecheck + build all packages
 - `pnpm --filter @workspace/api-spec run codegen` — regenerate API hooks and Zod schemas from the OpenAPI spec
-- `pnpm --filter @workspace/db run push` — push DB schema changes (dev only)
-- Required env: `DATABASE_URL` — Postgres connection string, `SESSION_SECRET` — JWT signing key
+- `pnpm --filter @workspace/db run seed` — load demo data into an empty MongoDB database (`seed:reset` wipes and reloads it)
+- `pnpm --filter @workspace/db run test` — data-validation tests (spin up a throwaway in-memory MongoDB; the first run downloads the `mongod` binary, ~800 MB)
+- Required env: `MONGODB_URI` — MongoDB connection string (e.g. `mongodb://127.0.0.1:27017/university_ms` or an Atlas `mongodb+srv://` URI; include the database name or set `MONGODB_DB`), `SESSION_SECRET` — JWT signing key
 
 ## Demo Credentials
 
@@ -25,14 +26,15 @@ A full-stack academic management portal for three roles — Admin, Faculty, and 
 - pnpm workspaces, Node.js 24, TypeScript 5.9
 - Frontend: React + Vite, shadcn/ui, Recharts, Wouter (routing), TanStack Query
 - API: Express 5, JWT auth (jsonwebtoken + bcryptjs)
-- DB: PostgreSQL + Drizzle ORM
-- Validation: Zod (`zod/v4`), `drizzle-zod`
+- DB: MongoDB + Mongoose
+- Validation: Zod (`zod/v4`) on request bodies, Mongoose schema validators (required, enums, ranges, unique indexes) on writes
 - API codegen: Orval (from OpenAPI spec at `lib/api-spec/openapi.yaml`)
 - Build: esbuild (CJS bundle)
 
 ## Where things live
 
-- `lib/db/src/schema/` — Drizzle ORM schema (users, departments, semesters, courses, enrollments, attendance, marks, notices, leave_requests, timetable)
+- `lib/db/src/models/` — Mongoose models, one collection per entity (users, departments, semesters, courses, enrollments, attendance, marks, notices, leave_requests, timetable, exams, exam_seating, revaluation_requests, audit_logs)
+- `lib/db/src/counters.ts` — atomic integer id sequences (records keep the integer `id` the API and frontend use)
 - `lib/api-spec/openapi.yaml` — OpenAPI 3.0 contract (source of truth for API)
 - `lib/api-client-react/src/generated/` — Generated React Query hooks and Zod schemas (do not edit manually)
 - `artifacts/api-server/src/routes/` — Express route handlers (auth, dashboard, users, departments, courses, semesters, attendance, marks, notices, leaves, timetable)

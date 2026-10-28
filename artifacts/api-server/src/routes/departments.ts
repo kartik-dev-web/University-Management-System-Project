@@ -1,9 +1,9 @@
 import { Router } from "express";
 import { z } from "zod/v4";
-import { db, departmentsTable, usersTable, coursesTable } from "@workspace/db";
-import { eq, and, sql } from "drizzle-orm";
+import { DepartmentModel, UserModel, CourseModel, type Department } from "@workspace/db";
 import { authenticate, requireRole } from "../middlewares/auth";
 import { validateBody } from "../middlewares/validate";
+import { lookup, nameOf, countBy } from "../lib/lookup";
 
 const router = Router();
 
@@ -14,35 +14,38 @@ const departmentSchema = z.object({
   headId: z.number().int().optional().nullable(),
 });
 
-async function formatDept(d: typeof departmentsTable.$inferSelect) {
-  let headName: string | null = null;
-  if (d.headId) {
-    const [h] = await db.select({ name: usersTable.name }).from(usersTable).where(eq(usersTable.id, d.headId)).limit(1);
-    headName = h?.name ?? null;
-  }
-  const [{ sc }] = await db.select({ sc: sql<number>`count(*)::int` }).from(usersTable).where(and(eq(usersTable.departmentId, d.id), eq(usersTable.role, "student")));
-  const [{ fc }] = await db.select({ fc: sql<number>`count(*)::int` }).from(usersTable).where(and(eq(usersTable.departmentId, d.id), eq(usersTable.role, "faculty")));
-  const [{ cc }] = await db.select({ cc: sql<number>`count(*)::int` }).from(coursesTable).where(eq(coursesTable.departmentId, d.id));
-  return { id: d.id, name: d.name, code: d.code, description: d.description ?? null, headId: d.headId ?? null, headName, studentCount: sc, facultyCount: fc, courseCount: cc, createdAt: d.createdAt.toISOString() };
+async function formatDepts(depts: Department[]) {
+  const ids = depts.map(d => d.id);
+  const [heads, students, faculty, courses] = await Promise.all([
+    lookup(UserModel, depts.map(d => d.headId), ["name"]),
+    countBy(UserModel, "departmentId", ids, { role: "student" }),
+    countBy(UserModel, "departmentId", ids, { role: "faculty" }),
+    countBy(CourseModel, "departmentId", ids),
+  ]);
+  return depts.map(d => ({
+    id: d.id, name: d.name, code: d.code, description: d.description ?? null, headId: d.headId ?? null,
+    headName: nameOf(heads, d.headId),
+    studentCount: students.get(d.id) ?? 0, facultyCount: faculty.get(d.id) ?? 0, courseCount: courses.get(d.id) ?? 0,
+    createdAt: d.createdAt.toISOString(),
+  }));
 }
 
 router.get("/", authenticate, async (_req, res) => {
-  const rows = await db.select().from(departmentsTable).orderBy(departmentsTable.name);
-  const data = await Promise.all(rows.map(formatDept));
-  res.json(data);
+  const rows = await DepartmentModel.find().sort({ name: 1 }).collation({ locale: "en" }).lean();
+  res.json(await formatDepts(rows));
 });
 
 router.post("/", authenticate, requireRole("admin"), validateBody(departmentSchema), async (req, res) => {
   const { name, code, description, headId } = req.body;
-  const [d] = await db.insert(departmentsTable).values({ name, code, description, headId: headId ?? null }).returning();
-  res.status(201).json(await formatDept(d));
+  const d = (await DepartmentModel.create({ name, code, description, headId: headId ?? null })).toObject();
+  res.status(201).json((await formatDepts([d]))[0]);
 });
 
 router.get("/:id", authenticate, async (req, res) => {
   const id = parseInt(req.params.id as string, 10);
-  const [d] = await db.select().from(departmentsTable).where(eq(departmentsTable.id, id)).limit(1);
+  const d = await DepartmentModel.findOne({ id }).lean();
   if (!d) { res.status(404).json({ error: "Department not found" }); return; }
-  res.json(await formatDept(d));
+  res.json((await formatDepts([d]))[0]);
 });
 
 router.patch("/:id", authenticate, requireRole("admin"), validateBody(departmentSchema.partial()), async (req, res) => {
@@ -53,14 +56,14 @@ router.patch("/:id", authenticate, requireRole("admin"), validateBody(department
   if (code !== undefined) update.code = code;
   if (description !== undefined) update.description = description;
   if (headId !== undefined) update.headId = headId;
-  const [d] = await db.update(departmentsTable).set(update).where(eq(departmentsTable.id, id)).returning();
+  const d = await DepartmentModel.findOneAndUpdate({ id }, { $set: update }, { returnDocument: "after", runValidators: true }).lean();
   if (!d) { res.status(404).json({ error: "Department not found" }); return; }
-  res.json(await formatDept(d));
+  res.json((await formatDepts([d]))[0]);
 });
 
 router.delete("/:id", authenticate, requireRole("admin"), async (req, res) => {
   const id = parseInt(req.params.id as string, 10);
-  await db.delete(departmentsTable).where(eq(departmentsTable.id, id));
+  await DepartmentModel.deleteOne({ id });
   res.json({ message: "Department deleted" });
 });
 

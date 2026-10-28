@@ -1,72 +1,97 @@
 import { Router } from "express";
-import { db, usersTable, departmentsTable, coursesTable, attendanceTable, noticesTable, leaveRequestsTable, timetableTable, enrollmentsTable, marksTable } from "@workspace/db";
-import { eq, sql, and, inArray } from "drizzle-orm";
+import { UserModel, DepartmentModel, CourseModel, AttendanceModel, NoticeModel, LeaveRequestModel, TimetableModel, EnrollmentModel, MarkModel, type Notice } from "@workspace/db";
 import { authenticate, requireRole } from "../middlewares/auth";
+import { lookup, countBy } from "../lib/lookup";
 
 const router = Router();
 
-router.get("/admin", authenticate, requireRole("admin"), async (req, res) => {
-  const [[{ totalStudents }]] = await Promise.all([
-    db.select({ totalStudents: sql<number>`count(*)::int` }).from(usersTable).where(eq(usersTable.role, "student")),
+const percentage = (present: number, total: number) => (total > 0 ? Math.round((present / total) * 100) : 0);
+
+// Share of attendance records marked "present" across everything matching `filter`.
+async function presentPercent(filter: Record<string, unknown>) {
+  const rows = await AttendanceModel.aggregate<{ _id: string; count: number }>([
+    { $match: filter },
+    { $group: { _id: "$status", count: { $sum: 1 } } },
   ]);
-  const [{ totalFaculty }] = await db.select({ totalFaculty: sql<number>`count(*)::int` }).from(usersTable).where(eq(usersTable.role, "faculty"));
-  const [{ totalDepartments }] = await db.select({ totalDepartments: sql<number>`count(*)::int` }).from(departmentsTable);
-  const [{ totalCourses }] = await db.select({ totalCourses: sql<number>`count(*)::int` }).from(coursesTable);
-  const [{ pendingLeaves }] = await db.select({ pendingLeaves: sql<number>`count(*)::int` }).from(leaveRequestsTable).where(eq(leaveRequestsTable.status, "pending"));
+  const total = rows.reduce((s, r) => s + r.count, 0);
+  const present = rows.find(r => r._id === "present")?.count ?? 0;
+  return percentage(present, total);
+}
 
-  const attendanceRows = await db.select({ status: attendanceTable.status, count: sql<number>`count(*)::int` })
-    .from(attendanceTable)
-    .groupBy(attendanceTable.status);
-  const total = attendanceRows.reduce((s, r) => s + r.count, 0);
-  const present = attendanceRows.find(r => r.status === "present")?.count ?? 0;
-  const avgAttendance = total > 0 ? Math.round((present / total) * 100) : 0;
+// Same as presentPercent but broken down per course.
+async function presentPercentByCourse(filter: Record<string, unknown>) {
+  const rows = await AttendanceModel.aggregate<{ _id: { courseId: number; status: string }; count: number }>([
+    { $match: filter },
+    { $group: { _id: { courseId: "$courseId", status: "$status" }, count: { $sum: 1 } } },
+  ]);
+  const tallies = new Map<number, { present: number; total: number }>();
+  for (const { _id, count } of rows) {
+    const t = tallies.get(_id.courseId) ?? { present: 0, total: 0 };
+    t.total += count;
+    if (_id.status === "present") t.present += count;
+    tallies.set(_id.courseId, t);
+  }
+  return new Map([...tallies].map(([courseId, t]) => [courseId, percentage(t.present, t.total)]));
+}
 
-  const recentNotices = await db.select().from(noticesTable).orderBy(sql`${noticesTable.createdAt} desc`).limit(5);
-  const recentLeaves = await db.select().from(leaveRequestsTable).where(eq(leaveRequestsTable.status, "pending")).orderBy(sql`${leaveRequestsTable.createdAt} desc`).limit(5);
+function latestNotices() {
+  return NoticeModel.find().sort({ createdAt: -1, id: -1 }).limit(5).lean();
+}
 
-  const depts = await db.select().from(departmentsTable);
-  const departmentStats = await Promise.all(depts.map(async (d) => {
-    const [{ sc }] = await db.select({ sc: sql<number>`count(*)::int` }).from(usersTable).where(and(eq(usersTable.departmentId, d.id), eq(usersTable.role, "student")));
-    const [{ fc }] = await db.select({ fc: sql<number>`count(*)::int` }).from(usersTable).where(and(eq(usersTable.departmentId, d.id), eq(usersTable.role, "faculty")));
-    return { name: d.name, studentCount: sc, facultyCount: fc };
+async function formatNotices(notices: Notice[]) {
+  const authors = await lookup(UserModel, notices.map(n => n.authorId), ["name"]);
+  return notices.map(n => ({
+    id: n.id, title: n.title, content: n.content, target: n.target,
+    departmentId: n.departmentId ?? null, departmentName: null,
+    authorId: n.authorId, authorName: authors.get(n.authorId)?.name ?? "Unknown",
+    isPinned: n.isPinned, createdAt: n.createdAt.toISOString(), updatedAt: n.updatedAt.toISOString(),
   }));
+}
+
+router.get("/admin", authenticate, requireRole("admin"), async (req, res) => {
+  const [totalStudents, totalFaculty, totalDepartments, totalCourses, pendingLeaves, avgAttendance] = await Promise.all([
+    UserModel.countDocuments({ role: "student" }),
+    UserModel.countDocuments({ role: "faculty" }),
+    DepartmentModel.countDocuments(),
+    CourseModel.countDocuments(),
+    LeaveRequestModel.countDocuments({ status: "pending" }),
+    presentPercent({}),
+  ]);
+
+  const [recentNotices, recentLeaves, depts, attendanceByMonth] = await Promise.all([
+    latestNotices(),
+    LeaveRequestModel.find({ status: "pending" }).sort({ createdAt: -1, id: -1 }).limit(5).lean(),
+    DepartmentModel.find().sort({ id: 1 }).lean(),
+    AttendanceModel.aggregate<{ _id: { yearMonth: string; status: string }; count: number }>([
+      { $group: { _id: { yearMonth: { $substrCP: ["$date", 0, 7] }, status: "$status" }, count: { $sum: 1 } } },
+    ]),
+  ]);
+
+  const deptIds = depts.map(d => d.id);
+  const [studentCounts, facultyCounts] = await Promise.all([
+    countBy(UserModel, "departmentId", deptIds, { role: "student" }),
+    countBy(UserModel, "departmentId", deptIds, { role: "faculty" }),
+  ]);
+  const departmentStats = depts.map(d => ({ name: d.name, studentCount: studentCounts.get(d.id) ?? 0, facultyCount: facultyCounts.get(d.id) ?? 0 }));
 
   const monthNames = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
-  const attendanceByMonth = await db
-    .select({
-      yearMonth: sql<string>`substring(${attendanceTable.date}, 1, 7)`,
-      status: attendanceTable.status,
-      count: sql<number>`count(*)::int`,
-    })
-    .from(attendanceTable)
-    .groupBy(sql`substring(${attendanceTable.date}, 1, 7)`, attendanceTable.status);
-
   const trendMap = new Map<string, { present: number; total: number }>();
-  for (const row of attendanceByMonth) {
+  for (const { _id: row, count } of attendanceByMonth) {
     const entry = trendMap.get(row.yearMonth) ?? { present: 0, total: 0 };
-    entry.total += row.count;
-    if (row.status === "present") entry.present += row.count;
+    entry.total += count;
+    if (row.status === "present") entry.present += count;
     trendMap.set(row.yearMonth, entry);
   }
   const attendanceTrend = Array.from(trendMap.entries())
     .sort(([a], [b]) => a.localeCompare(b))
     .map(([yearMonth, { present, total }]) => ({
       month: monthNames[parseInt(yearMonth.slice(5, 7), 10) - 1] ?? yearMonth,
-      percentage: total > 0 ? Math.round((present / total) * 100) : 0,
+      percentage: percentage(present, total),
     }));
 
-  const noticesWithAuthor = await Promise.all(recentNotices.map(async (n) => {
-    const [author] = await db.select({ name: usersTable.name }).from(usersTable).where(eq(usersTable.id, n.authorId)).limit(1);
-    return {
-      id: n.id, title: n.title, content: n.content, target: n.target,
-      departmentId: n.departmentId ?? null, departmentName: null,
-      authorId: n.authorId, authorName: author?.name ?? "Unknown",
-      isPinned: n.isPinned, createdAt: n.createdAt.toISOString(), updatedAt: n.updatedAt.toISOString(),
-    };
-  }));
-
-  const leavesWithUser = await Promise.all(recentLeaves.map(async (l) => {
-    const [user] = await db.select({ name: usersTable.name, role: usersTable.role }).from(usersTable).where(eq(usersTable.id, l.userId)).limit(1);
+  const leaveUsers = await lookup(UserModel, recentLeaves.map(l => l.userId), ["name", "role"]);
+  const leavesWithUser = recentLeaves.map(l => {
+    const user = leaveUsers.get(l.userId);
     return {
       id: l.id, userId: l.userId, userName: user?.name ?? "Unknown", userRole: user?.role ?? "student",
       type: l.type, fromDate: l.fromDate, toDate: l.toDate, reason: l.reason,
@@ -74,11 +99,11 @@ router.get("/admin", authenticate, requireRole("admin"), async (req, res) => {
       reviewedBy: l.reviewedBy ?? null, reviewedByName: null,
       createdAt: l.createdAt.toISOString(),
     };
-  }));
+  });
 
   res.json({
     totalStudents, totalFaculty, totalDepartments, totalCourses, pendingLeaves, avgAttendance,
-    recentNotices: noticesWithAuthor,
+    recentNotices: await formatNotices(recentNotices),
     recentLeaves: leavesWithUser,
     departmentStats,
     attendanceTrend,
@@ -87,99 +112,58 @@ router.get("/admin", authenticate, requireRole("admin"), async (req, res) => {
 
 router.get("/faculty", authenticate, requireRole("faculty"), async (req, res) => {
   const userId = req.user!.userId;
-  const myCourses = await db.select().from(coursesTable).where(eq(coursesTable.facultyId, userId));
+  const myCourses = await CourseModel.find({ facultyId: userId }).sort({ id: 1 }).lean();
   const courseIds = myCourses.map(c => c.id);
 
-  let totalStudents = 0;
-  if (courseIds.length > 0) {
-    const enrollments = await db.select({ courseId: enrollmentsTable.courseId, studentId: enrollmentsTable.studentId })
-      .from(enrollmentsTable)
-      .where(inArray(enrollmentsTable.courseId, courseIds));
-    const unique = new Set(enrollments.map(e => e.studentId));
-    totalStudents = unique.size;
-  }
+  const [studentIds, pendingLeaves, avgAttendance, bySubject, recentNotices, upcomingClasses] = await Promise.all([
+    courseIds.length > 0 ? EnrollmentModel.distinct("studentId", { courseId: { $in: courseIds } }) : [],
+    LeaveRequestModel.countDocuments({ userId, status: "pending" }),
+    courseIds.length > 0 ? presentPercent({ courseId: { $in: courseIds } }) : 0,
+    presentPercentByCourse({ courseId: { $in: courseIds } }),
+    latestNotices(),
+    TimetableModel.find({ facultyId: userId }).sort({ id: 1 }).limit(5).lean(),
+  ]);
 
-  const [{ pendingLeaves }] = await db.select({ pendingLeaves: sql<number>`count(*)::int` })
-    .from(leaveRequestsTable)
-    .where(and(eq(leaveRequestsTable.userId, userId), eq(leaveRequestsTable.status, "pending")));
+  const attendanceBySubject = myCourses.map(c => ({ courseName: c.name, percentage: bySubject.get(c.id) ?? 0 }));
 
-  let avgAttendance = 0;
-  if (courseIds.length > 0) {
-    const rows = await db.select({ status: attendanceTable.status, count: sql<number>`count(*)::int` })
-      .from(attendanceTable)
-      .where(inArray(attendanceTable.courseId, courseIds))
-      .groupBy(attendanceTable.status);
-    const total = rows.reduce((s, r) => s + r.count, 0);
-    const present = rows.find(r => r.status === "present")?.count ?? 0;
-    avgAttendance = total > 0 ? Math.round((present / total) * 100) : 0;
-  }
+  const [upcomingCourses, faculty] = await Promise.all([
+    lookup(CourseModel, upcomingClasses.map(t => t.courseId), ["name", "code", "departmentId"]),
+    lookup(UserModel, upcomingClasses.map(t => t.facultyId), ["name"]),
+  ]);
+  const upcomingWithMeta = upcomingClasses.map(t => {
+    const course = upcomingCourses.get(t.courseId);
+    return { id: t.id, courseId: t.courseId, courseName: course?.name ?? "", courseCode: course?.code ?? "", facultyId: t.facultyId, facultyName: faculty.get(t.facultyId)?.name ?? "", departmentId: course?.departmentId ?? null, departmentName: null, dayOfWeek: t.dayOfWeek, startTime: t.startTime, endTime: t.endTime, room: t.room, createdAt: t.createdAt.toISOString() };
+  });
 
-  const recentNotices = await db.select().from(noticesTable).orderBy(sql`${noticesTable.createdAt} desc`).limit(5);
-  const noticesWithAuthor = await Promise.all(recentNotices.map(async (n) => {
-    const [author] = await db.select({ name: usersTable.name }).from(usersTable).where(eq(usersTable.id, n.authorId)).limit(1);
-    return { id: n.id, title: n.title, content: n.content, target: n.target, departmentId: n.departmentId ?? null, departmentName: null, authorId: n.authorId, authorName: author?.name ?? "Unknown", isPinned: n.isPinned, createdAt: n.createdAt.toISOString(), updatedAt: n.updatedAt.toISOString() };
-  }));
-
-  const attendanceBySubject = await Promise.all(myCourses.map(async (c) => {
-    const rows = await db.select({ status: attendanceTable.status, count: sql<number>`count(*)::int` })
-      .from(attendanceTable).where(eq(attendanceTable.courseId, c.id)).groupBy(attendanceTable.status);
-    const total = rows.reduce((s, r) => s + r.count, 0);
-    const present = rows.find(r => r.status === "present")?.count ?? 0;
-    return { courseName: c.name, percentage: total > 0 ? Math.round((present / total) * 100) : 0 };
-  }));
-
-  const upcomingClasses = await db.select().from(timetableTable).where(eq(timetableTable.facultyId, userId)).limit(5);
-  const upcomingWithMeta = await Promise.all(upcomingClasses.map(async (t) => {
-    const [course] = await db.select({ name: coursesTable.name, code: coursesTable.code, departmentId: coursesTable.departmentId }).from(coursesTable).where(eq(coursesTable.id, t.courseId)).limit(1);
-    const [faculty] = await db.select({ name: usersTable.name }).from(usersTable).where(eq(usersTable.id, t.facultyId)).limit(1);
-    return { id: t.id, courseId: t.courseId, courseName: course?.name ?? "", courseCode: course?.code ?? "", facultyId: t.facultyId, facultyName: faculty?.name ?? "", departmentId: course?.departmentId ?? null, departmentName: null, dayOfWeek: t.dayOfWeek, startTime: t.startTime, endTime: t.endTime, room: t.room, createdAt: t.createdAt.toISOString() };
-  }));
-
-  res.json({ assignedCourses: myCourses.length, totalStudents, pendingLeaves, avgAttendance, recentNotices: noticesWithAuthor, attendanceBySubject, upcomingClasses: upcomingWithMeta });
+  res.json({ assignedCourses: myCourses.length, totalStudents: studentIds.length, pendingLeaves, avgAttendance, recentNotices: await formatNotices(recentNotices), attendanceBySubject, upcomingClasses: upcomingWithMeta });
 });
 
 router.get("/student", authenticate, requireRole("student"), async (req, res) => {
   const userId = req.user!.userId;
-  const enrollments = await db.select().from(enrollmentsTable).where(eq(enrollmentsTable.studentId, userId));
+  const enrollments = await EnrollmentModel.find({ studentId: userId }).sort({ id: 1 }).lean();
   const courseIds = enrollments.map(e => e.courseId);
 
-  let overallAttendance = 0;
-  if (courseIds.length > 0) {
-    const rows = await db.select({ status: attendanceTable.status, count: sql<number>`count(*)::int` })
-      .from(attendanceTable)
-      .where(and(eq(attendanceTable.studentId, userId), inArray(attendanceTable.courseId, courseIds)))
-      .groupBy(attendanceTable.status);
-    const total = rows.reduce((s, r) => s + r.count, 0);
-    const present = rows.find(r => r.status === "present")?.count ?? 0;
-    overallAttendance = total > 0 ? Math.round((present / total) * 100) : 0;
-  }
+  const [overallAttendance, bySubject, courses, recentNotices, recentMarks, allMarks, student] = await Promise.all([
+    courseIds.length > 0 ? presentPercent({ studentId: userId, courseId: { $in: courseIds } }) : 0,
+    presentPercentByCourse({ studentId: userId, courseId: { $in: courseIds } }),
+    lookup(CourseModel, courseIds, ["name"]),
+    latestNotices(),
+    MarkModel.find({ studentId: userId }).sort({ createdAt: -1, id: -1 }).limit(5).lean(),
+    MarkModel.find({ studentId: userId }, "marksObtained maxMarks").lean(),
+    UserModel.findOne({ id: userId }, "name").lean(),
+  ]);
 
-  const recentNotices = await db.select().from(noticesTable).orderBy(sql`${noticesTable.createdAt} desc`).limit(5);
-  const noticesWithAuthor = await Promise.all(recentNotices.map(async (n) => {
-    const [author] = await db.select({ name: usersTable.name }).from(usersTable).where(eq(usersTable.id, n.authorId)).limit(1);
-    return { id: n.id, title: n.title, content: n.content, target: n.target, departmentId: n.departmentId ?? null, departmentName: null, authorId: n.authorId, authorName: author?.name ?? "Unknown", isPinned: n.isPinned, createdAt: n.createdAt.toISOString(), updatedAt: n.updatedAt.toISOString() };
+  const attendanceBySubject = courseIds.map(cid => ({ courseName: courses.get(cid)?.name ?? "", percentage: bySubject.get(cid) ?? 0 }));
+
+  const markCourses = await lookup(CourseModel, recentMarks.map(m => m.courseId), ["name"]);
+  const recentMarksWithMeta = recentMarks.map(m => ({
+    id: m.id, studentId: m.studentId, studentName: student?.name ?? "", courseId: m.courseId, courseName: markCourses.get(m.courseId)?.name ?? "",
+    examType: m.examType, marksObtained: m.marksObtained, maxMarks: m.maxMarks, grade: m.grade ?? null, remarks: m.remarks ?? null, createdAt: m.createdAt.toISOString(),
   }));
 
-  const attendanceBySubject = await Promise.all(courseIds.map(async (cid) => {
-    const [course] = await db.select({ name: coursesTable.name }).from(coursesTable).where(eq(coursesTable.id, cid)).limit(1);
-    const rows = await db.select({ status: attendanceTable.status, count: sql<number>`count(*)::int` })
-      .from(attendanceTable).where(and(eq(attendanceTable.studentId, userId), eq(attendanceTable.courseId, cid))).groupBy(attendanceTable.status);
-    const total = rows.reduce((s, r) => s + r.count, 0);
-    const present = rows.find(r => r.status === "present")?.count ?? 0;
-    return { courseName: course?.name ?? "", percentage: total > 0 ? Math.round((present / total) * 100) : 0 };
-  }));
-
-  const recentMarks = await db.select().from(marksTable).where(eq(marksTable.studentId, userId)).orderBy(sql`${marksTable.createdAt} desc`).limit(5);
-  const recentMarksWithMeta = await Promise.all(recentMarks.map(async (m) => {
-    const [student] = await db.select({ name: usersTable.name }).from(usersTable).where(eq(usersTable.id, m.studentId)).limit(1);
-    const [course] = await db.select({ name: coursesTable.name }).from(coursesTable).where(eq(coursesTable.id, m.courseId)).limit(1);
-    return { id: m.id, studentId: m.studentId, studentName: student?.name ?? "", courseId: m.courseId, courseName: course?.name ?? "", examType: m.examType, marksObtained: m.marksObtained, maxMarks: m.maxMarks, grade: m.grade ?? null, remarks: m.remarks ?? null, createdAt: m.createdAt.toISOString() };
-  }));
-
-  const allMarks = await db.select().from(marksTable).where(eq(marksTable.studentId, userId));
   const cgpa = allMarks.length > 0 ? parseFloat((allMarks.reduce((s, m) => s + (m.marksObtained / m.maxMarks) * 10, 0) / allMarks.length).toFixed(2)) : 0;
 
-  res.json({ enrolledCourses: enrollments.length, overallAttendance, cgpa, recentNotices: noticesWithAuthor, attendanceBySubject, recentMarks: recentMarksWithMeta });
+  res.json({ enrolledCourses: enrollments.length, overallAttendance, cgpa, recentNotices: await formatNotices(recentNotices), attendanceBySubject, recentMarks: recentMarksWithMeta });
 });
 
 export default router;

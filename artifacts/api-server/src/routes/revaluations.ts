@@ -1,10 +1,10 @@
 import { Router } from "express";
 import { z } from "zod/v4";
-import { db, revaluationRequestsTable, marksTable, coursesTable, usersTable } from "@workspace/db";
-import { eq } from "drizzle-orm";
+import { RevaluationRequestModel, MarkModel, CourseModel, UserModel, type RevaluationRequest } from "@workspace/db";
 import { authenticate, requireRole } from "../middlewares/auth";
 import { validateBody } from "../middlewares/validate";
 import { logAudit } from "../lib/audit";
+import { lookup, nameOf } from "../lib/lookup";
 
 const router = Router();
 
@@ -30,72 +30,69 @@ function computeGrade(pct: number): string {
 }
 
 async function getMarkCourse(markId: number) {
-  const [mark] = await db.select().from(marksTable).where(eq(marksTable.id, markId)).limit(1);
+  const mark = await MarkModel.findOne({ id: markId }).lean();
   if (!mark) return null;
-  const [course] = await db.select().from(coursesTable).where(eq(coursesTable.id, mark.courseId)).limit(1);
+  const course = await CourseModel.findOne({ id: mark.courseId }).lean();
   return { mark, course };
 }
 
-async function formatRevaluation(r: typeof revaluationRequestsTable.$inferSelect) {
-  const [student] = await db.select({ name: usersTable.name }).from(usersTable).where(eq(usersTable.id, r.studentId)).limit(1);
-  const [mark] = await db.select().from(marksTable).where(eq(marksTable.id, r.markId)).limit(1);
-  const [course] = mark ? await db.select({ name: coursesTable.name }).from(coursesTable).where(eq(coursesTable.id, mark.courseId)).limit(1) : [null];
-  let reviewedByName: string | null = null;
-  if (r.reviewedBy) {
-    const [reviewer] = await db.select({ name: usersTable.name }).from(usersTable).where(eq(usersTable.id, r.reviewedBy)).limit(1);
-    reviewedByName = reviewer?.name ?? null;
-  }
-  return {
-    id: r.id, markId: r.markId, studentId: r.studentId, studentName: student?.name ?? "",
-    courseId: mark?.courseId ?? 0, courseName: course?.name ?? "", examType: mark?.examType ?? "",
-    reason: r.reason, status: r.status, originalMarks: r.originalMarks, updatedMarks: r.updatedMarks ?? null,
-    maxMarks: mark?.maxMarks ?? 0, adminRemark: r.adminRemark ?? null,
-    reviewedBy: r.reviewedBy ?? null, reviewedByName, createdAt: r.createdAt.toISOString(),
-  };
+async function formatRevaluations(requests: RevaluationRequest[]) {
+  const [students, marks, reviewers] = await Promise.all([
+    lookup(UserModel, requests.map(r => r.studentId), ["name"]),
+    lookup(MarkModel, requests.map(r => r.markId), ["courseId", "examType", "maxMarks"]),
+    lookup(UserModel, requests.map(r => r.reviewedBy), ["name"]),
+  ]);
+  const courses = await lookup(CourseModel, [...marks.values()].map(m => m.courseId), ["name"]);
+  return requests.map(r => {
+    const mark = marks.get(r.markId);
+    return {
+      id: r.id, markId: r.markId, studentId: r.studentId, studentName: students.get(r.studentId)?.name ?? "",
+      courseId: mark?.courseId ?? 0, courseName: mark ? (courses.get(mark.courseId)?.name ?? "") : "", examType: mark?.examType ?? "",
+      reason: r.reason, status: r.status, originalMarks: r.originalMarks, updatedMarks: r.updatedMarks ?? null,
+      maxMarks: mark?.maxMarks ?? 0, adminRemark: r.adminRemark ?? null,
+      reviewedBy: r.reviewedBy ?? null, reviewedByName: nameOf(reviewers, r.reviewedBy), createdAt: r.createdAt.toISOString(),
+    };
+  });
 }
 
 router.get("/", authenticate, async (req, res) => {
-  const rows = await db.select().from(revaluationRequestsTable).orderBy(revaluationRequestsTable.createdAt);
-  const formatted = await Promise.all(rows.map(formatRevaluation));
-
-  if (req.user!.role === "admin") {
-    res.json(formatted);
-    return;
-  }
+  const filter: Record<string, unknown> = {};
   if (req.user!.role === "student") {
-    res.json(formatted.filter(r => r.studentId === req.user!.userId));
-    return;
+    filter.studentId = req.user!.userId;
+  } else if (req.user!.role !== "admin") {
+    // faculty: only requests for marks in courses they teach
+    const myCourses = await CourseModel.find({ facultyId: req.user!.userId }, "id").lean();
+    const marks = await MarkModel.find({ courseId: { $in: myCourses.map(c => c.id) } }, "id").lean();
+    filter.markId = { $in: marks.map(m => m.id) };
   }
-  // faculty: only requests for courses they teach
-  const myCourses = await db.select({ id: coursesTable.id }).from(coursesTable).where(eq(coursesTable.facultyId, req.user!.userId));
-  const myCourseIds = new Set(myCourses.map(c => c.id));
-  res.json(formatted.filter(r => myCourseIds.has(r.courseId)));
+  const rows = await RevaluationRequestModel.find(filter).sort({ createdAt: 1, id: 1 }).lean();
+  res.json(await formatRevaluations(rows));
 });
 
 router.post("/", authenticate, validateBody(createSchema), async (req, res) => {
   const { markId, reason } = req.body;
-  const [mark] = await db.select().from(marksTable).where(eq(marksTable.id, markId)).limit(1);
+  const mark = await MarkModel.findOne({ id: markId }).lean();
   if (!mark) { res.status(404).json({ error: "Mark not found" }); return; }
   if (mark.studentId !== req.user!.userId) {
     res.status(403).json({ error: "You can only request revaluation of your own marks" });
     return;
   }
-  const [r] = await db.insert(revaluationRequestsTable).values({
+  const r = (await RevaluationRequestModel.create({
     markId, studentId: req.user!.userId, reason, status: "pending", originalMarks: mark.marksObtained,
-  }).returning();
+  })).toObject();
   await logAudit(req, "revaluation.create", "revaluation_request", r.id, { markId });
-  res.status(201).json(await formatRevaluation(r));
+  res.status(201).json((await formatRevaluations([r]))[0]);
 });
 
 router.get("/:id", authenticate, async (req, res) => {
   const id = parseInt(req.params.id as string, 10);
-  const [r] = await db.select().from(revaluationRequestsTable).where(eq(revaluationRequestsTable.id, id)).limit(1);
+  const r = await RevaluationRequestModel.findOne({ id }).lean();
   if (!r) { res.status(404).json({ error: "Revaluation request not found" }); return; }
 
-  if (req.user!.role === "admin") { res.json(await formatRevaluation(r)); return; }
+  if (req.user!.role === "admin") { res.json((await formatRevaluations([r]))[0]); return; }
   if (req.user!.role === "student") {
     if (r.studentId !== req.user!.userId) { res.status(403).json({ error: "Forbidden" }); return; }
-    res.json(await formatRevaluation(r));
+    res.json((await formatRevaluations([r]))[0]);
     return;
   }
   const info = await getMarkCourse(r.markId);
@@ -103,12 +100,12 @@ router.get("/:id", authenticate, async (req, res) => {
     res.status(403).json({ error: "Forbidden" });
     return;
   }
-  res.json(await formatRevaluation(r));
+  res.json((await formatRevaluations([r]))[0]);
 });
 
 router.patch("/:id", authenticate, requireRole("admin", "faculty"), validateBody(reviewSchema), async (req, res) => {
   const id = parseInt(req.params.id as string, 10);
-  const [r] = await db.select().from(revaluationRequestsTable).where(eq(revaluationRequestsTable.id, id)).limit(1);
+  const r = await RevaluationRequestModel.findOne({ id }).lean();
   if (!r) { res.status(404).json({ error: "Revaluation request not found" }); return; }
 
   const info = await getMarkCourse(r.markId);
@@ -125,12 +122,12 @@ router.patch("/:id", authenticate, requireRole("admin", "faculty"), validateBody
 
   if (status === "approved" && updatedMarks !== undefined) {
     const newGrade = computeGrade((updatedMarks / info.mark.maxMarks) * 100);
-    await db.update(marksTable).set({ marksObtained: updatedMarks, grade: newGrade }).where(eq(marksTable.id, r.markId));
+    await MarkModel.updateOne({ id: r.markId }, { $set: { marksObtained: updatedMarks, grade: newGrade } });
   }
 
-  const [updated] = await db.update(revaluationRequestsTable).set(update).where(eq(revaluationRequestsTable.id, id)).returning();
+  const updated = await RevaluationRequestModel.findOneAndUpdate({ id }, { $set: update }, { returnDocument: "after", runValidators: true }).lean();
   await logAudit(req, "revaluation.review", "revaluation_request", id, { status, updatedMarks });
-  res.json(await formatRevaluation(updated));
+  res.json((await formatRevaluations([updated!]))[0]);
 });
 
 export default router;

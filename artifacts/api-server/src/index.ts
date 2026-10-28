@@ -1,3 +1,4 @@
+import { connectDb } from "@workspace/db";
 import app from "./app";
 import { logger } from "./lib/logger";
 
@@ -15,11 +16,20 @@ if (Number.isNaN(port) || port <= 0) {
   throw new Error(`Invalid PORT value: "${rawPort}"`);
 }
 
-app.listen(port, (err) => {
-  if (err) {
-    logger.error({ err }, "Error listening on port");
-    process.exit(1);
-  }
+// Fail fast on a bad MONGODB_URI instead of serving requests that can't succeed.
+connectDb()
+  .then(() => {
+    logger.info("Connected to MongoDB");
+    app.listen(port, (err) => {
+      if (err) {
+        logger.error({ err }, "Error listening on port");
+        process.exit(1);
+      }
 
-  logger.info({ port }, "Server listening");
-});
+      logger.info({ port }, "Server listening");
+    });
+  })
+  .catch((err) => {
+    logger.error({ err }, "Could not connect to MongoDB");
+    process.exit(1);
+  });
