@@ -50,3 +50,7 @@ Thumbs.db
 
 # Vercel
 .vercel
+
+# Local dev
+.env*.local
+.claude/launch.json
