@@ -40,8 +40,16 @@ router.get("/", authenticate, async (req, res) => {
   const { status, userId } = req.query as Record<string, string>;
   const filter: Record<string, unknown> = {};
   if (status) filter.status = status;
-  if (userId) filter.userId = parseInt(userId, 10);
-  else if (req.user!.role !== "admin") filter.userId = req.user!.userId;
+  if (req.user!.role === "admin") {
+    if (userId) filter.userId = parseInt(userId, 10);
+  } else {
+    // Everyone else sees only their own requests, whatever userId they ask for.
+    if (userId && parseInt(userId, 10) !== req.user!.userId) {
+      res.status(403).json({ error: "Forbidden" });
+      return;
+    }
+    filter.userId = req.user!.userId;
+  }
   const rows = await LeaveRequestModel.find(filter).sort({ createdAt: 1, id: 1 }).lean();
   res.json(await formatLeaves(rows));
 });
