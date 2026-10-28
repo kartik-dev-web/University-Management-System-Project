@@ -624,9 +624,6 @@ importers:
       mongoose:
         specifier: ^9.11.4
         version: 9.11.4
-      zod:
-        specifier: 'catalog:'
-        version: 3.25.76
     devDependencies:
       '@types/bcryptjs':
         specifier: ^3.0.0

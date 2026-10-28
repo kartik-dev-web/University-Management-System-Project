@@ -21,6 +21,11 @@ export function errorHandler(err: MongoError, req: Request, res: Response, _next
     });
     return;
   }
+  // A path/query value that can't be cast to the field's type, e.g. GET /users/abc.
+  if (err.name === "CastError") {
+    res.status(400).json({ error: "Invalid request parameter" });
+    return;
+  }
   req.log?.error({ err }, "Unhandled error");
   res.status(500).json({ error: "Internal server error" });
 }

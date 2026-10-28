@@ -5,7 +5,7 @@ import { UserModel, DepartmentModel, SemesterModel, type User } from "@workspace
 import { authenticate, requireRole } from "../middlewares/auth";
 import { validateBody } from "../middlewares/validate";
 import { logAudit } from "../lib/audit";
-import { lookup, nameOf, containsRegex } from "../lib/lookup";
+import { lookup, nameOf, containsRegex, parsePaging } from "../lib/lookup";
 
 const router = Router();
 
@@ -49,10 +49,8 @@ async function formatUsers(users: User[]) {
 }
 
 router.get("/", authenticate, requireRole("admin"), async (req, res) => {
-  const { role, departmentId, search, page = "1", limit = "20" } = req.query as Record<string, string>;
-  const pageNum = parseInt(page, 10);
-  const limitNum = parseInt(limit, 10);
-  const offset = (pageNum - 1) * limitNum;
+  const { role, departmentId, search, page, limit } = req.query as Record<string, string>;
+  const { pageNum, limitNum, offset } = parsePaging(page, limit);
 
   const filter: Record<string, unknown> = {};
   if (role) filter.role = role;

@@ -34,6 +34,17 @@ export function containsRegex(text: unknown): RegExp {
   return new RegExp(escapeRegex(text), "i");
 }
 
+/** Parses ?page=&limit=, falling back to the defaults for anything that isn't a positive integer. */
+export function parsePaging(page: unknown, limit: unknown, defaults = { page: 1, limit: 20 }) {
+  const toPositiveInt = (value: unknown, fallback: number) => {
+    const n = parseInt(String(value), 10);
+    return Number.isInteger(n) && n > 0 ? n : fallback;
+  };
+  const pageNum = toPositiveInt(page, defaults.page);
+  const limitNum = toPositiveInt(limit, defaults.limit);
+  return { pageNum, limitNum, offset: (pageNum - 1) * limitNum };
+}
+
 /** Counts documents per value of `field`, restricted to `ids`. */
 export async function countBy(
   model: Model<any>,

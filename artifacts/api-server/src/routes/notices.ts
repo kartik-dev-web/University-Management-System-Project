@@ -4,7 +4,7 @@ import { NoticeModel, UserModel, DepartmentModel, type Notice } from "@workspace
 import { authenticate, requireRole } from "../middlewares/auth";
 import { validateBody } from "../middlewares/validate";
 import { logAudit } from "../lib/audit";
-import { lookup, nameOf } from "../lib/lookup";
+import { lookup, nameOf, parsePaging } from "../lib/lookup";
 
 const router = Router();
 
@@ -30,13 +30,14 @@ async function formatNotices(notices: Notice[]) {
 }
 
 router.get("/", authenticate, async (req, res) => {
-  const { target, page = "1", limit = "20" } = req.query as Record<string, string>;
+  const { target, page, limit } = req.query as Record<string, string>;
+  const { limitNum, offset } = parsePaging(page, limit);
   const filter: Record<string, unknown> = {};
   if (target) filter.target = target;
   const rows = await NoticeModel.find(filter)
     .sort({ isPinned: -1, createdAt: -1, id: -1 })
-    .skip((parseInt(page, 10) - 1) * parseInt(limit, 10))
-    .limit(parseInt(limit, 10))
+    .skip(offset)
+    .limit(limitNum)
     .lean();
   res.json(await formatNotices(rows));
 });
