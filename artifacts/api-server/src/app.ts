@@ -9,6 +9,12 @@ import { errorHandler } from "./middlewares/error";
 
 const app: Express = express();
 
+// Behind Vercel's proxy every request arrives from the proxy's address, so the
+// rate limiters would put all visitors in one bucket. Trust the one proxy hop's
+// X-Forwarded-For to get the real client IP; locally nothing sits in front of the
+// app, so trusting that header there would only let clients spoof their IP.
+if (process.env.VERCEL) app.set("trust proxy", 1);
+
 app.use(helmet());
 
 app.use(
