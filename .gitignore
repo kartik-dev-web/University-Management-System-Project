@@ -54,3 +54,4 @@ Thumbs.db
 # Local dev
 .env*.local
 .claude/launch.json
+.data/
