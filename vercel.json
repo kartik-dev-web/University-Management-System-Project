@@ -3,6 +3,7 @@
   "buildCommand": "pnpm --filter @workspace/university-ms run build",
   "installCommand": "pnpm install --frozen-lockfile",
   "outputDirectory": "artifacts/university-ms/dist/public",
+  "regions": ["bom1"],
   "build": {
     "env": {
       "PORT": "3000",
