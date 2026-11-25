@@ -2,6 +2,8 @@
 
 A full-stack academic management portal for three roles: **Admin**, **Faculty** and **Student**.
 
+**Live site:** https://university-management-system-project-kartik-1036.vercel.app (use the demo cards on the login page to sign in as each role)
+
 - **Admin:** manage departments, courses, semesters and users; approve leave requests; post notices; schedule exams, generate seating plans and review revaluation requests; manage the timetable.
 - **Faculty:** mark attendance for their own courses, enter marks, see their timetable, review revaluation requests, submit leave requests.
 - **Student:** view attendance (with shortage warnings), marks and results, timetable, hall tickets and notices; request revaluation; submit leave requests.
@@ -24,7 +26,6 @@ A full-stack academic management portal for three roles: **Admin**, **Faculty** 
 | `artifacts/api-server` | The Express API (`build.mjs` builds it for running; `build-vercel.mjs` builds the Vercel deployment) |
 | `lib/db` | Mongoose models, the integer-id counters, the seed script and the data-validation tests |
 | `lib/api-spec`, `lib/api-zod`, `lib/api-client-react` | The OpenAPI spec and the code generated from it |
-| `artifacts/mockup-sandbox` | A UI mockup sandbox, not needed to run the app |
 
 ## Run it locally
 
