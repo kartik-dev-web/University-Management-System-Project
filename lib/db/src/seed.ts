@@ -91,7 +91,7 @@ async function seed() {
   const semesters = (await insert<Semester>(SemesterModel, "semesters", SEMESTERS)) as (Partial<Semester> & { id: number })[];
   const activeSemester = semesters.find((s) => s.isActive) ?? semesters[0];
 
-  // The primary demo logins are faculty@/student@ (not faculty1@/student1@), as documented in replit.md.
+  // The primary demo logins are faculty@/student@ (not faculty1@/student1@), as documented in the README.
   const facultyPasswordHash = await hash("Faculty@123");
   const facultyRows = await insert<User>(
     UserModel,
